@@ -9,10 +9,15 @@ import convitec.modelo.LineaPedido;
 import convitec.modelo.Pedido;
 import convitec.modelo.Sede;
 import convitec.modelo.Venta;
+import convitec.persistencia.AlmacenJson;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -107,6 +112,81 @@ class RelojVirtualTest {
         comprobarEn(1440 + 660);
         comprobarEn(1440 + 900);
         assertEquals(4, cantidadDespachos());
+    }
+
+    private RelojVirtual relojPersistente(Path carpeta) {
+        return new RelojVirtual(this::contarDespacho, tiempo, () -> { }, new AlmacenJson(carpeta.toString()));
+    }
+
+    @Test
+    void reiniciarElProcesoConservaCadaSalidaYPermiteLasDelDiaSiguiente(@TempDir Path carpeta) {
+        reloj = relojPersistente(carpeta);
+        comprobarEn(660);
+        reloj = relojPersistente(carpeta);
+        comprobarEn(660);
+        assertEquals(1, cantidadDespachos());
+        comprobarEn(900);
+        reloj = relojPersistente(carpeta);
+        comprobarEn(900);
+        comprobarEn(660);
+        assertEquals(2, cantidadDespachos());
+        comprobarEn(1440 + 660);
+        assertEquals(3, cantidadDespachos());
+    }
+
+    @Test
+    void unaSalidaQueFallaDespuesDeGuardarNoSeRepiteAlReiniciar(@TempDir Path carpeta) {
+        AlmacenJson almacen = new AlmacenJson(carpeta.toString());
+        reloj = new RelojVirtual(() -> {
+            assertArrayEquals(new Long[]{660L}, almacen.cargarEstricto("salidas.json", Long[].class));
+            throw new IllegalStateException("Entrega interrumpida");
+        }, tiempo, () -> { }, almacen);
+        assertThrows(IllegalStateException.class, () -> comprobarEn(660));
+        reloj = relojPersistente(carpeta);
+        comprobarEn(660);
+        assertEquals(0, cantidadDespachos());
+    }
+
+    @Test
+    void falloDeEscrituraImpideDespacharYConservaLaMarcaAnterior(@TempDir Path carpeta) {
+        reloj = relojPersistente(carpeta);
+        comprobarEn(660);
+        AlmacenJson almacenFallido = new AlmacenJson(carpeta.toString()) {
+            @Override
+            public synchronized <T> void guardar(String archivo, T[] datos) {
+                throw new UncheckedIOException("Escritura simulada", new IOException());
+            }
+        };
+        reloj = new RelojVirtual(this::contarDespacho, tiempo, () -> { }, almacenFallido);
+        assertThrows(UncheckedIOException.class, () -> comprobarEn(900));
+        comprobarEn(900);
+        assertEquals(1, cantidadDespachos());
+        assertArrayEquals(new Long[]{660L}, almacenFallido.cargarEstricto("salidas.json", Long[].class));
+        reloj = relojPersistente(carpeta);
+        comprobarEn(901);
+        assertEquals(1, cantidadDespachos());
+    }
+
+    @Test
+    void unaMarcaPersistidaInvalidaImpideArrancarYSeConserva(@TempDir Path carpeta) throws IOException {
+        Path archivo = carpeta.resolve("salidas.json");
+        for (String invalido : new String[]{"[]", "[661]", "[660,900]", "[null]", "{"}) {
+            Files.writeString(archivo, invalido);
+            assertThrows(IllegalStateException.class, () -> relojPersistente(carpeta));
+            assertEquals(invalido, Files.readString(archivo));
+        }
+    }
+
+    @Test
+    void lasMarcasSeConservanPorSede(@TempDir Path datos) {
+        reloj = relojPersistente(datos.resolve("LIB"));
+        comprobarEn(660);
+        reloj = relojPersistente(datos.resolve("ALA"));
+        comprobarEn(660);
+        assertEquals(2, cantidadDespachos());
+        reloj = relojPersistente(datos.resolve("LIB"));
+        comprobarEn(660);
+        assertEquals(2, cantidadDespachos());
     }
 
     @Test
@@ -339,6 +419,36 @@ class RelojVirtualTest {
         assertTrue(detenidoDesdeDentro.await(5, TimeUnit.SECONDS));
         reloj.detener();
         assertFalse(reloj.estaActivo());
+    }
+
+    @Test
+    void detenerSeRespetaAunqueElDespachoConsumaLaInterrupcion() throws InterruptedException {
+        CountDownLatch enDespacho = new CountDownLatch(1);
+        CountDownLatch continuar = new CountDownLatch(1);
+        boolean[] consumida = {false};
+        int[] pausas = {0};
+        reloj = new RelojVirtual(() -> {
+            enDespacho.countDown();
+            try {
+                continuar.await();
+            } catch (InterruptedException e) {
+                consumida[0] = true; // Simula una dependencia que retorna con la marca limpia.
+            }
+        }, () -> 660, () -> {
+            pausas[0]++;
+            throw new InterruptedException();
+        });
+        try {
+            reloj.iniciar();
+            assertTrue(enDespacho.await(5, TimeUnit.SECONDS));
+            reloj.detener();
+            assertFalse(reloj.estaActivo());
+            assertTrue(consumida[0]);
+            assertEquals(0, pausas[0]);
+        } finally {
+            continuar.countDown();
+            reloj.detener();
+        }
     }
 
     @Test
