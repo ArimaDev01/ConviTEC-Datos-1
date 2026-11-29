@@ -1,11 +1,20 @@
 package convitec;
 
 import convitec.api.DatosFalsos;
+import convitec.api.DatosReales;
 import convitec.api.DatosSede;
 import convitec.api.ServidorRest;
+import convitec.grafo.Dijkstra;
 import convitec.grafo.Grafo;
+import convitec.grafo.PlanificadorRutas;
+import convitec.mensajeria.ClienteRabbit;
 import convitec.persistencia.Config;
+import convitec.servicios.DespachoService;
 import convitec.servicios.EstadisticasService;
+import convitec.servicios.InventarioService;
+import convitec.servicios.PedidoService;
+import convitec.servicios.PedidosParaDespacho;
+import convitec.servicios.RelojVirtual;
 
 /**
  * Punto de entrada: arranca UNA sede.
@@ -16,9 +25,7 @@ import convitec.servicios.EstadisticasService;
  *   java -jar target/convitec.jar ALA --demo      datos falsos en memoria, sin archivos ni RabbitMQ
  * </pre>
  *
- * Orden de arranque: configuración → grafo → servicios de la sede → estadísticas → servidor web.
- * Mientras P2 y P3 terminan DespachoService, InventarioService, PedidoService, ClienteRabbit y
- * RelojVirtual, la sede usa DatosFalsos; cuando existan, se crean aquí y reemplazan esa línea.
+ * El arranque normal recupera los datos de la sede y conecta RabbitMQ antes de atender pedidos.
  */
 public final class App {
 
@@ -52,26 +59,60 @@ public final class App {
     private static void arrancar(String codigo, String carpetaConfig) {
         Config config = Config.cargar(carpetaConfig, codigo);
         Grafo grafo = Grafo.cargar(config.getRutaRutas());
-
-        // TODO(P2/P3): reemplazar por los servicios reales cuando estén en development:
-        //   ClienteRabbit rabbit = new ClienteRabbit(config);
-        //   InventarioService inventario = ...; PedidoService pedidos = ...; DespachoService despacho = ...;
-        //   new RelojVirtual(despacho).iniciar();
-        DatosSede datos = new DatosFalsos(config.getSedes(), codigo, grafo.lugares(), config.getProductosIniciales());
-
-        iniciarServidor(datos, config.getSedeActual().getPuerto());
+        var rutasDesdeSede = Dijkstra.calcular(grafo, config.getSedeActual().getUbicacion());
+        ClienteRabbit rabbit = new ClienteRabbit(codigo);
+        InventarioService inventario = InventarioService.crear(config, rabbit);
+        PedidoService pedidos = PedidoService.crear(config, inventario, rabbit, rutasDesdeSede::alcanzable);
+        DespachoService despacho = DespachoService.crear(config, new PlanificadorRutas(grafo),
+                new PedidosParaDespacho(pedidos));
+        RelojVirtual reloj = RelojVirtual.crear(config, despacho);
+        DatosSede datos = new DatosReales(grafo, inventario, pedidos, despacho, reloj);
+        ServidorRest servidor = crearServidor(datos);
+        int puerto = config.getSedeActual().getPuerto();
+        Runnable cerrar = () -> {
+            reloj.detener();
+            try {
+                servidor.detener();
+            } finally {
+                rabbit.cerrar();
+            }
+        };
+        try {
+            // El consumidor toma este monitor para copiar sus manejadores. Los mensajes
+            // durables que ya esperan en Rabbit deben llegar también al inventario.
+            synchronized (rabbit) {
+                rabbit.conectar(config);
+                inventario.iniciar();
+            }
+            pedidos.iniciar();
+            servidor.iniciar(puerto);
+            reloj.iniciar();
+            Runtime.getRuntime().addShutdownHook(new Thread(cerrar, "convitec-cierre-" + codigo));
+        } catch (RuntimeException e) {
+            try {
+                cerrar.run();
+            } catch (RuntimeException errorAlCerrar) {
+                e.addSuppressed(errorAlCerrar);
+            }
+            throw e;
+        }
+        anunciar(datos, puerto);
     }
 
     private static void arrancarDemo(String codigo) {
         DatosFalsos datos = new DatosFalsos(codigo);
-        iniciarServidor(datos, puertoDemo(datos));
-    }
-
-    private static void iniciarServidor(DatosSede datos, int puerto) {
-        EstadisticasService estadisticas = new EstadisticasService(datos::ventas);
-        ServidorRest servidor = new ServidorRest(datos, estadisticas);
+        int puerto = puertoDemo(datos);
+        ServidorRest servidor = crearServidor(datos);
         servidor.iniciar(puerto);
         Runtime.getRuntime().addShutdownHook(new Thread(servidor::detener));
+        anunciar(datos, puerto);
+    }
+
+    private static ServidorRest crearServidor(DatosSede datos) {
+        return new ServidorRest(datos, new EstadisticasService(datos::ventas));
+    }
+
+    private static void anunciar(DatosSede datos, int puerto) {
         System.out.println("Sede " + datos.info().getCodigo() + " (" + datos.info().getNombre()
                 + ") lista en http://localhost:" + puerto + (datos.info().isDatosFalsos() ? "  [datos falsos]" : ""));
     }
