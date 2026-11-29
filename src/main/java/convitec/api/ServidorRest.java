@@ -48,6 +48,11 @@ public class ServidorRest {
 
     /** Arranca el servidor en el puerto de la sede (por ejemplo 7002 para ALA). */
     public void iniciar(int puerto) {
+        iniciar(null, puerto);
+    }
+
+    /** Permite probar la API en la interfaz local y consultar el puerto asignado por el sistema. */
+    int iniciar(String host, int puerto) {
         if (app != null) {
             throw new IllegalStateException("El servidor ya está iniciado");
         }
@@ -58,7 +63,8 @@ public class ServidorRest {
         });
         registrarRutas(app);
         registrarErrores(app);
-        app.start(puerto);
+        app.start(host, puerto);
+        return app.port();
     }
 
     /** Detiene el servidor (lo usan las pruebas y el cierre de la aplicación). */
