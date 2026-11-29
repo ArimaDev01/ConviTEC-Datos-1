@@ -169,6 +169,38 @@ Un pedido que no se puede completar (sin existencias o destino inalcanzable) res
 | `convitec.servicios` | inventario, pedidos, despacho, reloj y estadísticas | P2, P3 y P4 |
 | `convitec.api` | servidor REST y página web (`src/main/resources/public`) | P4 |
 
+## Integración de rutas y despachos
+
+El arranque normal de `App` crea un grafo desde `config/rutas.json` y pasa a P3
+`Dijkstra.calcular(grafo, sede.getUbicacion())::alcanzable` para validar pedidos.
+La misma matriz alimenta al planificador. Cada selección recalcula las distancias desde
+la última entrega. Un empate favorece al primer destino pendiente en la cola.
+
+```java
+DespachoService despacho = DespachoService.crear(config, new PlanificadorRutas(grafo),
+        new PedidosParaDespacho(pedidos));
+RelojVirtual reloj = RelojVirtual.crear(config, despacho);
+```
+
+Una instancia por sede. `siguientePaso()` devuelve el paso entregado o `null` si no hay
+destinos alcanzables. `despacharTodo()` atiende el lote inicial. Los pedidos nuevos esperan
+la siguiente salida. `recorridos()` entrega copias del historial para la API. La venta
+existente recibe el tiempo acumulado al entregar. El historial web y las estadísticas
+consultan las ventas asociadas a pedidos entregados, incluidas las entregas locales de cero minutos.
+
+El reloj se inicia con `iniciar()` y se detiene con `detener()`. Antes de solicitar la salida
+de las 11:00 o 15:00 virtuales, registra el intento en `data/<SEDE>/salidas.json`.
+Un arranque tardío, un minuto perdido o una salida que coincide con otro recorrido no genera
+un despacho de recuperación. Si el proceso termina entre registrar el intento y despachar,
+esa salida queda consumida.
+
+`data/<SEDE>/recorridos.json` se guarda al iniciar una entrega, después de cada paso y al
+finalizar. Cada archivo se reemplaza individualmente. Ante un recorrido interrumpido o una
+confirmación incierta, consultar `getMotivoBloqueo()`, conservar los archivos y conciliar
+los IDs y tiempos con `pedidos.json` y `ventas.json` antes de reiniciar esa sede.
+Ante un fallo aislado de escritura del historial en un proceso vivo, `guardarRecorridos()`
+permite reintentar sin volver a confirmar pedidos.
+
 ## Diagrama UML de clases
 
 *Pendiente (P1 y P4), cuando el código esté estable.*
