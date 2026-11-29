@@ -156,6 +156,15 @@ class DespachoPersistenciaTest {
     }
 
     @Test
+    void respaldoDanadoPendienteDeRevisionBloqueaUnFalsoPrimerArranque() throws IOException {
+        Path respaldo = carpeta.resolve("recorridos.json.danado");
+        Files.writeString(respaldo, "historial por rescatar");
+        assertThrows(IllegalStateException.class, () -> crear(fuente));
+        assertFalse(Files.exists(archivo()));
+        assertEquals("historial por rescatar", Files.readString(respaldo));
+    }
+
+    @Test
     void archivoExistenteVacioNoSeSobrescribeSilenciosamente() throws IOException {
         Files.writeString(archivo(), "", StandardCharsets.UTF_8);
         assertThrows(IllegalStateException.class, () -> crear(fuente));

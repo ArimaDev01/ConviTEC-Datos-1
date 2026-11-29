@@ -11,18 +11,14 @@ import convitec.modelo.Sede;
 import convitec.persistencia.AlmacenJson;
 import convitec.persistencia.Config;
 
-import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 
 /**
  * Despachos de una única sede, sin descontar inventario ni crear ventas.
  * Los pedidos nuevos esperan la siguiente salida. La persistencia opcional reutiliza AlmacenJson.
- * La integración real con P3 requiere un adaptador de FuentePedidos con confirmación segura.
+ * En producción PedidosParaDespacho confirma las entregas con el servicio de pedidos de la sede.
  */
 public class DespachoService {
 
@@ -31,8 +27,6 @@ public class DespachoService {
     /**
      * Punto de integración con el dueño de pedidos y ventas (P3).
      * pendientes() corresponde a la cola real de PedidoService y debe ser siempre la misma.
-     * No basta delegar confirmarEntregas en varias llamadas a marcarEntregado: el método
-     * actual de P3 modifica la memoria antes de guardar y no garantiza recuperación ante fallos.
      */
     public interface FuentePedidos {
         Cola<Pedido> pendientes();
@@ -40,10 +34,9 @@ public class DespachoService {
         /**
          * Confirma todo el grupo o nada: valida sede, estado y venta existente de cada ID;
          * actualiza pedido y venta con el tiempo acumulado, sin crear ventas ni tocar inventario.
-         * Devuelve false o lanza una excepción sin cambios parciales si no puede completar.
-         * El servicio llama con el candado de la cola tomado. El adaptador debe respetar
-         * el orden cola -> datos de pedidos y no retirar elementos de la cola por su cuenta.
-         * La implementación real y su garantía de persistencia quedan pendientes con P3.
+         * Un rechazo deja el lote sin cambios. Si la escritura falla, UncheckedIOException
+         * indica que los archivos de pedidos y ventas requieren conciliación.
+         * La confirmación revalida el lote sin mantener bloqueada la cola de admisión.
          */
         boolean confirmarEntregas(String codigoSede, String[] pedidoIds, int tiempoAcumulado);
     }
@@ -53,7 +46,6 @@ public class DespachoService {
     private final PlanificadorRutas planificador;
     private final FuentePedidos fuente;
     private final Cola<Pedido> cola;
-    private final Path carpetaDatos;
     private final AlmacenJson almacen;
     private final Object candado = new Object();
     private final ListaEnlazada<Recorrido> historial = new ListaEnlazada<>();
@@ -100,7 +92,7 @@ public class DespachoService {
         this.planificador = planificador;
         this.fuente = fuente;
         this.cola = pendientes;
-        this.carpetaDatos = carpetaDatosSede == null ? null : Path.of(carpetaDatosSede).normalize();
+        Path carpetaDatos = carpetaDatosSede == null ? null : Path.of(carpetaDatosSede).normalize();
         if (carpetaDatos != null && (carpetaDatos.getFileName() == null
                 || !codigoSede.equals(carpetaDatos.getFileName().toString()))) {
             throw new IllegalArgumentException("La carpeta de datos debe terminar en " + codigoSede);
@@ -252,59 +244,72 @@ public class DespachoService {
     }
 
     private PasoRecorrido entregarSiguiente() {
+        Pedido[] candidatos;
         synchronized (cola) {
             limpiarFinalizados();
-            Pedido[] candidatos = candidatos(true);
-            String[] destinos = new String[candidatos.length];
-            for (int i = 0; i < candidatos.length; i++) {
-                destinos[i] = candidatos[i].getDestino();
-            }
-            PlanificadorRutas.Seleccion seleccion = planificador.seleccionar(ubicacionActual, destinos);
-            if (seleccion == null) {
-                finalizar();
-                return null;
-            }
+            candidatos = candidatos(true);
+        }
+        String[] destinos = new String[candidatos.length];
+        for (int i = 0; i < candidatos.length; i++) {
+            destinos[i] = candidatos[i].getDestino();
+        }
+        PlanificadorRutas.Seleccion seleccion = planificador.seleccionar(ubicacionActual, destinos);
+        if (seleccion == null) {
+            finalizar();
+            return null;
+        }
 
-            String[] temporales = new String[candidatos.length];
-            int cantidad = 0;
-            for (Pedido pedido : candidatos) {
-                if (seleccion.getDestino().equals(pedido.getDestino())) {
-                    temporales[cantidad++] = pedido.getId();
-                }
+        String[] temporales = new String[candidatos.length];
+        int cantidad = 0;
+        for (Pedido pedido : candidatos) {
+            if (seleccion.getDestino().equals(pedido.getDestino())) {
+                temporales[cantidad++] = pedido.getId();
             }
-            String[] ids = new String[cantidad];
-            for (int i = 0; i < cantidad; i++) {
-                ids[i] = temporales[i];
-            }
-            int acumulado = Math.addExact(activo.getTiempoTotal(), seleccion.getDistancia());
-            PasoRecorrido paso = new PasoRecorrido(ubicacionActual, seleccion.getDestino(),
-                    seleccion.getCamino(), seleccion.getDistancia(), acumulado, copiar(ids));
+        }
+        String[] ids = new String[cantidad];
+        for (int i = 0; i < cantidad; i++) {
+            ids[i] = temporales[i];
+        }
+        int acumulado = Math.addExact(activo.getTiempoTotal(), seleccion.getDistancia());
+        PasoRecorrido paso = new PasoRecorrido(ubicacionActual, seleccion.getDestino(),
+                seleccion.getCamino(), seleccion.getDistancia(), acumulado, copiar(ids));
 
-            // Marca durable de inicio antes de confirmar con P3. Un corte deja evidencia
-            // de la operación incierta, sin inventar un paso ni una entrega completada.
-            if (almacen != null && !activoRegistrado) {
-                registrarActivo();
-                guardarHistorial();
-            }
-            // La fuente confirma el grupo antes de retirar pedidos o registrar el traslado.
+        // Marca durable de inicio antes de confirmar con P3. Un corte deja evidencia
+        // de la operación incierta, sin inventar un paso ni una entrega completada.
+        if (almacen != null && !activoRegistrado) {
+            registrarActivo();
+            guardarHistorial();
+        }
+        // La fuente confirma el grupo antes de retirar pedidos o registrar el traslado.
+        try {
             if (!fuente.confirmarEntregas(codigoSede, copiar(ids), acumulado)) {
                 throw new IllegalStateException("No se pudieron confirmar las entregas en " + seleccion.getDestino());
             }
-            retirarConfirmados(ids);
+        } catch (UncheckedIOException e) {
             synchronized (candado) {
-                registrarActivo();
-                pasos.agregar(paso);
-                activo.setPasos(pasos.toArray(new PasoRecorrido[0]));
-                activo.setTiempoTotal(acumulado);
-                ubicacionActual = seleccion.getDestino();
+                motivoRevision = "Confirmación de entrega incierta en " + seleccion.getDestino()
+                        + ". Conciliar pedidos, ventas y recorridos antes de despachar";
             }
-            if (candidatos(true).length == 0) {
-                finalizar();
-            } else {
-                guardarHistorial();
-            }
-            return copiarPaso(paso);
+            throw e;
         }
+        boolean quedanPendientes;
+        synchronized (cola) {
+            retirarConfirmados(ids);
+            quedanPendientes = candidatos(true).length > 0;
+        }
+        synchronized (candado) {
+            registrarActivo();
+            pasos.agregar(paso);
+            activo.setPasos(pasos.toArray(new PasoRecorrido[0]));
+            activo.setTiempoTotal(acumulado);
+            ubicacionActual = seleccion.getDestino();
+        }
+        if (!quedanPendientes) {
+            finalizar();
+        } else {
+            guardarHistorial();
+        }
+        return copiarPaso(paso);
     }
 
     /** Debe llamarse con el candado de la cola tomado. Filtra sede, estado, lote e IDs repetidos. */
@@ -412,22 +417,7 @@ public class DespachoService {
         if (almacen == null) {
             return;
         }
-        String contenido;
-        try {
-            contenido = Files.readString(carpetaDatos.resolve(ARCHIVO_RECORRIDOS), StandardCharsets.UTF_8);
-        } catch (NoSuchFileException e) {
-            return; // Primer arranque: no creamos ni reescribimos archivos al cargar.
-        } catch (IOException e) {
-            throw new UncheckedIOException("No se pudo leer el historial de recorridos; se conserva el archivo", e);
-        }
-
-        Recorrido[] cargados = almacen.cargar(ARCHIVO_RECORRIDOS, Recorrido[].class);
-        // P1 devuelve [] tanto para un arreglo vacío como para un error. Esta comprobación
-        // distingue ambos casos sin introducir otro lector JSON ni modificar AlmacenJson.
-        String texto = contenido.startsWith("\uFEFF") ? contenido.substring(1) : contenido;
-        if (cargados.length == 0 && !texto.matches("\\s*\\[\\s*]\\s*")) {
-            throw new IllegalStateException("No se pudo cargar recorridos.json; se conserva sin sobrescribir");
-        }
+        Recorrido[] cargados = almacen.cargarEstricto(ARCHIVO_RECORRIDOS, Recorrido[].class);
         ListaEnlazada<String> ids = new ListaEnlazada<>();
         for (Recorrido recorrido : cargados) {
             validarRecorrido(recorrido, ids);
