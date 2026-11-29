@@ -203,4 +203,319 @@ permite reintentar sin volver a confirmar pedidos.
 
 ## Diagrama UML de clases
 
-*Pendiente (P1 y P4), cuando el código esté estable.*
+GitHub dibuja el diagrama a partir de este bloque Mermaid. Muestra las clases principales de una
+sede y cómo se relacionan; los métodos se resumen a los públicos más importantes.
+
+```mermaid
+classDiagram
+    direction TB
+
+    %% ---------- Modelo ----------
+    class Producto {
+        -String codigo
+        -String nombre
+        -String descripcion
+        -String categoria
+        -double precio
+    }
+    class Sede {
+        -String codigo
+        -String nombre
+        -String ubicacion
+        -int puerto
+    }
+    class NodoCatalogo {
+        -Producto producto
+        -int[] existencias
+        +getExistencia(int sede) int
+        +setExistencia(int sede, int cantidad)
+        +getExistenciaTotal() int
+    }
+    class Pedido {
+        -String id
+        -String sede
+        -String fechaCreacion
+        -EstadoPedido estado
+        -String destino
+        -boolean mostrador
+        -LineaPedido[] lineas
+        -int tiempoTraslado
+        -String motivoCancelacion
+        +getTotal() double
+        +getSedesParticipantes() String[]
+        +cancelar(String motivo)
+    }
+    class LineaPedido {
+        -String codigo
+        -String nombre
+        -int cantidad
+        -double precioUnitario
+        -String sedeQueSuministra
+    }
+    class EstadoPedido {
+        <<enumeration>>
+        RESERVANDO
+        PENDIENTE
+        EN_RUTA
+        ENTREGADO
+        CANCELADO
+    }
+    class Venta {
+        -String pedidoId
+        -String fecha
+        -String sede
+        -String[] sedesParticipantes
+        -boolean mostrador
+        -int tiempoEntrega
+        -LineaPedido[] lineas
+        -double montoTotal
+    }
+    class Reserva {
+        -String pedidoId
+        -String sedeSolicitante
+        -String codigo
+        -int cantidad
+    }
+    class Mensaje {
+        -TipoMensaje tipo
+        -String de
+        -String para
+        -String pedidoId
+        -String codigo
+        -Integer cantidad
+        -Boolean ok
+        -String motivo
+    }
+    class TipoMensaje {
+        <<enumeration>>
+        HOLA
+        STOCK
+        RESERVAR
+        RESPUESTA
+        CONFIRMAR
+        LIBERAR
+    }
+    class Recorrido {
+        -String sede
+        -String horaSalida
+        -PasoRecorrido[] pasos
+        -int tiempoTotal
+        -boolean terminado
+    }
+    class PasoRecorrido {
+        -String desde
+        -String hasta
+        -String[] camino
+        -int minutos
+        -int tiempoAcumulado
+        -String[] pedidosEntregados
+    }
+    class ResultadoPedido {
+        -boolean ok
+        -String mensaje
+        -Pedido pedido
+    }
+
+    %% ---------- Estructuras propias ----------
+    class ListaEnlazada~T~ {
+        +agregar(T x)
+        +obtener(int i) T
+        +eliminar(T x) boolean
+        +tamano() int
+        +toArray(T[] molde) T[]
+    }
+    class Cola~T~ {
+        +encolar(T x)
+        +desencolar() T
+        +verFrente() T
+        +tamano() int
+    }
+    class ArbolAVL~V~ {
+        +insertar(String clave, V valor)
+        +buscar(String clave) V
+        +contiene(String clave) boolean
+        +enOrden(V[] molde) V[]
+    }
+    class Comparador~T~ {
+        <<interface>>
+        +comparar(T a, T b) int
+    }
+    class Ordenamiento {
+        +mergeSort(T[] arreglo, Comparador c)$
+    }
+
+    %% ---------- Grafo ----------
+    class Grafo {
+        -String[] nombres
+        -int[][] matriz
+        +cargar(String rutaJson)$ Grafo
+        +indiceDe(String lugar) int
+        +peso(int a, int b) int
+    }
+    class Dijkstra {
+        +calcular(Grafo g, String origen)$ ResultadoDijkstra
+    }
+    class ResultadoDijkstra {
+        -int[] distancias
+        -int[] predecesores
+        +distancia(String destino) int
+        +alcanzable(String destino) boolean
+        +camino(String destino) String[]
+    }
+    class PlanificadorRutas {
+        +seleccionar(String actual, String[] pendientes) Seleccion
+    }
+
+    %% ---------- Mensajería ----------
+    class CanalMensajes {
+        <<interface>>
+        +enviar(Mensaje m)
+        +alRecibir(ManejadorMensajes h)
+    }
+    class ManejadorMensajes {
+        <<interface>>
+        +manejar(Mensaje m)
+    }
+    class ClienteRabbit {
+        -String codigoSede
+        +conectar(Config config)
+        +cerrar()
+    }
+
+    %% ---------- Servicios ----------
+    class InventarioService {
+        +productos() NodoCatalogo[]
+        +agregarUnidades(String codigo, int cantidad)
+        +existencia(String codigo, int sede) int
+        +reservar(...) String
+        +confirmar(String pedidoId)
+        +liberar(String pedidoId)
+        +procesar(Mensaje m)
+    }
+    class PedidoService {
+        +registrar(String destino, boolean mostrador, LineaPedido[] items) ResultadoPedido
+        +pedidos() Pedido[]
+        +pendientes() Cola~Pedido~
+        +ventas() Venta[]
+        +marcarEntregado(String id, int minutos) boolean
+    }
+    class VerificadorRutas {
+        <<interface>>
+        +esAlcanzable(String destino) boolean
+    }
+    class EsperaReservas {
+        +esperar(long ms) boolean
+        +recibir(Mensaje respuesta)
+    }
+    class DespachoService {
+        +siguientePaso() PasoRecorrido
+        +despacharTodo()
+        +recorridos() Recorrido[]
+    }
+    class FuentePedidos {
+        <<interface>>
+    }
+    class PedidosParaDespacho
+    class RelojVirtual {
+        +horaVirtual() String
+        +iniciar()
+        +detener()
+    }
+    class EstadisticasService {
+        +estrella() Producto
+        +masVendidos() Producto[]
+        +peoresPedidos() Venta[]
+    }
+    class FuenteVentas {
+        <<interface>>
+        +ventas() Venta[]
+    }
+
+    %% ---------- Persistencia ----------
+    class AlmacenJson {
+        +guardar(String archivo, T[] datos)
+        +cargar(String archivo, Class tipo) T[]
+    }
+    class Config {
+        +cargar(String carpeta, String sede)$ Config
+        +getSedes() Sede[]
+        +getProductosIniciales() NodoCatalogo[]
+    }
+
+    %% ---------- API y arranque ----------
+    class DatosSede {
+        <<interface>>
+    }
+    class DatosReales
+    class DatosFalsos
+    class ServidorRest {
+        +iniciar(int puerto)
+        +detener()
+    }
+    class App {
+        +main(String[] args)$
+    }
+
+    %% ---------- Relaciones ----------
+    NodoCatalogo *-- Producto
+    Pedido *-- "1..*" LineaPedido
+    Pedido --> EstadoPedido
+    Venta *-- "1..*" LineaPedido
+    Venta ..> Pedido : se crea a partir de
+    ResultadoPedido --> Pedido
+    Recorrido *-- "0..*" PasoRecorrido
+    Mensaje --> TipoMensaje
+
+    Ordenamiento ..> Comparador
+
+    ClienteRabbit ..|> CanalMensajes
+    ClienteRabbit o-- "0..*" ManejadorMensajes
+    CanalMensajes ..> Mensaje
+
+    InventarioService *-- ArbolAVL : catálogo por código
+    InventarioService *-- ListaEnlazada : reservas
+    InventarioService --> CanalMensajes
+    InventarioService --> AlmacenJson
+    InventarioService --> "4" Sede
+    InventarioService ..> Reserva
+
+    PedidoService --> InventarioService
+    PedidoService --> CanalMensajes
+    PedidoService --> VerificadorRutas
+    PedidoService *-- Cola : pendientes
+    PedidoService *-- ListaEnlazada : pedidos y ventas
+    PedidoService ..> EsperaReservas
+    PedidoService --> AlmacenJson
+
+    Dijkstra ..> Grafo
+    Dijkstra ..> ResultadoDijkstra
+    PlanificadorRutas --> Grafo
+    PlanificadorRutas ..> Dijkstra
+    VerificadorRutas ..> ResultadoDijkstra : alcanzable()
+
+    DespachoService --> PlanificadorRutas
+    DespachoService --> FuentePedidos
+    DespachoService *-- ListaEnlazada : historial
+    DespachoService ..> Recorrido
+    DespachoService --> AlmacenJson
+    PedidosParaDespacho ..|> FuentePedidos
+    PedidosParaDespacho --> PedidoService
+    RelojVirtual --> DespachoService : salidas de 11 h y 15 h
+
+    EstadisticasService --> FuenteVentas
+    EstadisticasService ..> Ordenamiento : mergeSort
+
+    DatosReales ..|> DatosSede
+    DatosFalsos ..|> DatosSede
+    DatosReales --> InventarioService
+    DatosReales --> PedidoService
+    DatosReales --> DespachoService
+    DatosReales --> RelojVirtual
+    ServidorRest --> DatosSede
+    ServidorRest --> EstadisticasService
+
+    App ..> Config
+    App ..> ClienteRabbit
+    App ..> ServidorRest
+    App ..> DatosReales
+```
