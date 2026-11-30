@@ -1,5 +1,6 @@
 package convitec.api;
 
+import convitec.modelo.LineaPedido;
 import convitec.modelo.NodoCatalogo;
 import convitec.modelo.Producto;
 import convitec.modelo.Venta;
@@ -95,18 +96,13 @@ final class Respuestas {
 
     /** Cuerpo de POST /api/inventario/{codigo}: { "cantidad": 10 }. */
     static class SolicitudUnidades {
-        Integer cantidad;
+        int cantidad;
     }
 
     /** Cuerpo de POST /api/pedidos. */
     static class SolicitudPedido {
         String destino;
         boolean mostrador;
-        Linea[] items;
-
-        static class Linea {
-            String codigo;
-            Integer cantidad;
-        }
+        LineaPedido[] items;
     }
 }

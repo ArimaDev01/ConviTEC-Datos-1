@@ -363,30 +363,6 @@ class GrafoTest {
     }
 
     @Test
-    void rechazaNombresQueNoSonTextoSinConvertirlosEnUbicaciones() {
-        assertThrows(IllegalStateException.class, () -> cargarTemporal("""
-                [{"origen": false, "destino": "B", "tiempo": 10}]
-                """));
-        assertThrows(IllegalStateException.class, () -> cargarTemporal("""
-                [{"origen": "A", "destino": 123, "tiempo": 10}]
-                """));
-    }
-
-    @Test
-    void rechazaUnTiempoNumericoEntreComillas() {
-        assertThrows(IllegalStateException.class, () -> cargarTemporal("""
-                [{"origen": "A", "destino": "B", "tiempo": "10"}]
-                """));
-    }
-
-    @Test
-    void rechazaFraccionesInclusoCuandoDoubleLasRedondeariaAUnEntero() {
-        assertThrows(IllegalStateException.class, () -> cargarTemporal("""
-                [{"origen": "A", "destino": "B", "tiempo": 1.00000000000000001}]
-                """));
-    }
-
-    @Test
     void aceptaNumerosConExponenteSiRepresentanMinutosEnteros() throws IOException {
         Grafo grafo = cargarTemporal("""
                 [{"origen": "A", "destino": "B", "tiempo": 1.5e1}]

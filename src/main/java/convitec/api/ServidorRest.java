@@ -2,7 +2,6 @@ package convitec.api;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
-import convitec.modelo.LineaPedido;
 import convitec.modelo.PasoRecorrido;
 import convitec.modelo.Recorrido;
 import convitec.servicios.EstadisticasService;
@@ -122,25 +121,14 @@ public class ServidorRest {
 
     private void agregarUnidades(Context ctx) {
         String codigo = ctx.pathParam("codigo");
-        Respuestas.SolicitudUnidades cuerpo = leerCuerpo(ctx, Respuestas.SolicitudUnidades.class);
-        if (cuerpo.cantidad == null) {
-            throw new IllegalArgumentException("Falta la cantidad");
-        }
-        if (cuerpo.cantidad <= 0) {
-            throw new IllegalArgumentException("La cantidad debe ser mayor que 0");
-        }
-        datos.agregarUnidades(codigo, cuerpo.cantidad);
-        ctx.json(new Respuestas.Ok("Se agregaron " + cuerpo.cantidad + " unidades de " + codigo));
+        int cantidad = leerCuerpo(ctx, Respuestas.SolicitudUnidades.class).cantidad;
+        datos.agregarUnidades(codigo, cantidad); // el inventario valida la cantidad y el producto
+        ctx.json(new Respuestas.Ok("Se agregaron " + cantidad + " unidades de " + codigo));
     }
 
     private void registrarPedido(Context ctx) {
         Respuestas.SolicitudPedido cuerpo = leerCuerpo(ctx, Respuestas.SolicitudPedido.class);
-        LineaPedido[] items = validarItems(cuerpo.items);
-        String destino = cuerpo.destino == null ? "" : cuerpo.destino.trim();
-        if (!cuerpo.mostrador && destino.isEmpty()) {
-            throw new IllegalArgumentException("Indique el punto de entrega o marque venta de mostrador");
-        }
-        ctx.json(datos.registrarPedido(destino.isEmpty() ? null : destino, cuerpo.mostrador, items));
+        ctx.json(datos.registrarPedido(cuerpo.destino, cuerpo.mostrador, cuerpo.items)); // el servicio valida
     }
 
     private void siguienteEntrega(Context ctx) {
@@ -166,36 +154,11 @@ public class ServidorRest {
         }
     }
 
-    // ---------- Validación de entradas ----------
-
     private <T> T leerCuerpo(Context ctx, Class<T> tipo) {
-        String texto = ctx.body();
-        if (texto == null || texto.isBlank()) {
-            throw new IllegalArgumentException("La solicitud no trae cuerpo JSON");
-        }
-        T cuerpo = gson.fromJson(texto, tipo);
+        T cuerpo = gson.fromJson(ctx.body(), tipo);
         if (cuerpo == null) {
             throw new IllegalArgumentException("La solicitud no trae cuerpo JSON");
         }
         return cuerpo;
-    }
-
-    /** Revisa cada línea y la convierte a LineaPedido. Las líneas repetidas las suma el servicio de pedidos. */
-    static LineaPedido[] validarItems(Respuestas.SolicitudPedido.Linea[] items) {
-        if (items == null || items.length == 0) {
-            throw new IllegalArgumentException("El pedido debe tener al menos un producto");
-        }
-        LineaPedido[] lineas = new LineaPedido[items.length];
-        for (int i = 0; i < items.length; i++) {
-            Respuestas.SolicitudPedido.Linea item = items[i];
-            if (item == null || item.codigo == null || item.codigo.isBlank()) {
-                throw new IllegalArgumentException("La línea " + (i + 1) + " no indica el producto");
-            }
-            if (item.cantidad == null || item.cantidad <= 0) {
-                throw new IllegalArgumentException("La cantidad de " + item.codigo + " debe ser mayor que 0");
-            }
-            lineas[i] = new LineaPedido(item.codigo.trim(), item.cantidad);
-        }
-        return lineas;
     }
 }

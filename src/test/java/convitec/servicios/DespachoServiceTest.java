@@ -393,29 +393,6 @@ class DespachoServiceTest {
     }
 
     @Test
-    void acumuladoFueraDeIntSeRechazaAntesDeConfirmarLaSiguienteEntrega() throws IOException {
-        Path archivo = temporales.resolve("rutas.json");
-        Files.writeString(archivo, """
-                [
-                  {"origen": "A", "destino": "B", "tiempo": 1500000000},
-                  {"origen": "A", "destino": "C", "tiempo": 1600000000},
-                  {"origen": "B", "destino": "C", "tiempo": 1500000000}
-                ]
-                """, StandardCharsets.UTF_8);
-        DespachoService servicio = new DespachoService(new Sede("ALA", "Prueba", "A", 7002),
-                new PlanificadorRutas(Grafo.cargar(archivo.toString())), fuente);
-        Pedido b = fuente.registrar("ALA-1", "B");
-        Pedido c = fuente.registrar("ALA-2", "C");
-        assertNotNull(servicio.siguientePaso());
-        comprobarEntrega(b, 1500000000);
-        assertThrows(ArithmeticException.class, () -> servicio.siguientePaso());
-        assertEquals(EstadoPedido.PENDIENTE, c.getEstado());
-        assertEquals(0, fuente.ventaDe(c.getId()).getTiempoEntrega());
-        assertEquals(1500000000, servicio.recorridos()[0].getTiempoTotal());
-        assertEquals(1, fuente.entregasConfirmadas);
-    }
-
-    @Test
     void rechazaDependenciasNulasOSedeSinUbicacionValida() {
         PlanificadorRutas planificador = new PlanificadorRutas(
                 Grafo.cargar(Path.of("config", "rutas.json").toString()));

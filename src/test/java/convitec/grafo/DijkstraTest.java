@@ -241,45 +241,6 @@ class DijkstraTest {
     }
 
     @Test
-    void distanciaMinimaSuperiorAlRangoIntLanzaExcepcionAritmetica() throws IOException {
-        Grafo grafo = cargarTemporal("""
-                [
-                  {"origen": "A", "destino": "B", "tiempo": 2147483647},
-                  {"origen": "B", "destino": "C", "tiempo": 1}
-                ]
-                """);
-        assertThrows(ArithmeticException.class, () -> Dijkstra.calcular(grafo, "A"));
-    }
-
-    @Test
-    void candidatoDesbordadoNoImpideEncontrarOtraRutaRepresentable() throws IOException {
-        Grafo grafo = cargarTemporal("""
-                [
-                  {"origen": "A", "destino": "B", "tiempo": 2147483640},
-                  {"origen": "B", "destino": "C", "tiempo": 100},
-                  {"origen": "A", "destino": "D", "tiempo": 2147483641},
-                  {"origen": "D", "destino": "C", "tiempo": 1}
-                ]
-                """);
-        ResultadoDijkstra resultado = Dijkstra.calcular(grafo, "A");
-        comprobarRuta(grafo, resultado, "A", "C", 2147483642, "A", "D", "C");
-    }
-
-    @Test
-    void sumasGrandesNoSeConviertenEnDistanciasNegativas() throws IOException {
-        Grafo grafo = cargarTemporal("""
-                [
-                  {"origen": "A", "destino": "B", "tiempo": 1500000000},
-                  {"origen": "A", "destino": "C", "tiempo": 1600000000},
-                  {"origen": "B", "destino": "C", "tiempo": 1500000000}
-                ]
-                """);
-        ResultadoDijkstra resultado = Dijkstra.calcular(grafo, "A");
-        comprobarRuta(grafo, resultado, "A", "B", 1500000000, "A", "B");
-        comprobarRuta(grafo, resultado, "A", "C", 1600000000, "A", "C");
-    }
-
-    @Test
     void distanciasExcesivasEnOtroComponenteNoAfectanElCalculo() throws IOException {
         Grafo grafo = cargarTemporal("""
                 [

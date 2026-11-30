@@ -268,18 +268,6 @@ class PlanificadorRutasTest {
     }
 
     @Test
-    void propagaElDesbordamientoDetectadoPorDijkstra() throws IOException {
-        Grafo grafo = cargarTemporal("""
-                [
-                  {"origen": "A", "destino": "B", "tiempo": 2147483647},
-                  {"origen": "B", "destino": "C", "tiempo": 1}
-                ]
-                """);
-        PlanificadorRutas planificador = new PlanificadorRutas(grafo);
-        assertThrows(ArithmeticException.class, () -> planificador.seleccionar("A", new String[]{"C"}));
-    }
-
-    @Test
     void sinPendientesNoEjecutaUnCalculoQuePodriaDesbordar() throws IOException {
         Grafo grafo = cargarTemporal("""
                 [

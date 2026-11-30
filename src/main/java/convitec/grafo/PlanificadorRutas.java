@@ -26,7 +26,6 @@ public class PlanificadorRutas {
      * @return destino, distancia en minutos y camino, o null si no hay candidato alcanzable;
      *         con un arreglo vacío valida el origen y retorna null sin ejecutar Dijkstra
      * @throws IllegalArgumentException si la ubicación actual no existe o el arreglo es null
-     * @throws ArithmeticException si Dijkstra detecta una distancia mínima fuera del rango int
      */
     public Seleccion seleccionar(String ubicacionActual, String[] destinosPendientes) {
         if (destinosPendientes == null) {

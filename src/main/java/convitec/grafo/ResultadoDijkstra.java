@@ -24,11 +24,7 @@ public class ResultadoDijkstra {
         }
     }
 
-    /**
-     * Devuelve el mínimo en minutos, incluido 0 para el origen e Integer.MAX_VALUE
-     * si ese es el mínimo exacto. Devuelve INALCANZABLE para destinos desconectados,
-     * inexistentes, null o en blanco. El nombre se compara exactamente, con sus tildes.
-     */
+    /** Minutos mínimos hasta el destino, o INALCANZABLE si no hay camino o no existe. */
     public int distancia(String destino) {
         int indice = indiceDe(destino);
         return indice == -1 ? INALCANZABLE : distancias[indice];

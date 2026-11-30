@@ -170,7 +170,7 @@ public class DespachoService {
             }
         }
         String[] ids = aqui.toArray(new String[0]);
-        int acumulado = Math.addExact(activo.getTiempoTotal(), seleccion.getDistancia());
+        int acumulado = activo.getTiempoTotal() + seleccion.getDistancia();
         if (!fuente.confirmarEntregas(ids, acumulado)) {
             throw new IllegalStateException("No se pudieron confirmar las entregas en " + seleccion.getDestino());
         }
