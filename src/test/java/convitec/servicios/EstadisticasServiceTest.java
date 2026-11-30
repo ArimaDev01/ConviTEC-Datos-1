@@ -2,13 +2,11 @@ package convitec.servicios;
 
 import convitec.modelo.LineaPedido;
 import convitec.modelo.Pedido;
-import convitec.modelo.Producto;
 import convitec.modelo.Venta;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class EstadisticasServiceTest {
@@ -36,7 +34,7 @@ class EstadisticasServiceTest {
         return new EstadisticasService(() -> ventas);
     }
 
-    private static String[] codigos(Producto[] productos) {
+    private static String[] codigos(ResumenProducto[] productos) {
         String[] codigos = new String[productos.length];
         for (int i = 0; i < productos.length; i++) {
             codigos[i] = productos[i].getCodigo();
@@ -57,8 +55,8 @@ class EstadisticasServiceTest {
     @Test
     void sinVentasTodoSaleVacio() {
         EstadisticasService stats = con();
-        assertNull(stats.estrella());
-        assertEquals(0, stats.masVendidos().length);
+        assertEquals(0, stats.rankingPorIngresos().length);
+        assertEquals(0, stats.rankingPorUnidades().length);
         assertEquals(0, stats.peoresPedidos().length);
         assertEquals(0, stats.ingresosTotales());
     }
@@ -66,7 +64,7 @@ class EstadisticasServiceTest {
     @Test
     void fuenteQueDevuelveNullSeTrataComoVacia() {
         EstadisticasService stats = new EstadisticasService(() -> null);
-        assertNull(stats.estrella());
+        assertEquals(0, stats.rankingPorIngresos().length);
         assertEquals(0, stats.peoresPedidos().length);
     }
 
@@ -83,7 +81,7 @@ class EstadisticasServiceTest {
         EstadisticasService stats = con(
                 venta("V1", 30, linea("P01", 10, 500)),
                 venta("V2", 30, linea("P02", 2, 3000)));
-        assertEquals("P02", stats.estrella().getCodigo());
+        assertEquals("P02", stats.rankingPorIngresos()[0].getCodigo());
     }
 
     @Test
@@ -92,7 +90,7 @@ class EstadisticasServiceTest {
         EstadisticasService stats = con(
                 venta("V1", 30, linea("P01", 3, 1000), linea("P02", 1, 6000)),
                 mostrador("V2", linea("P01", 4, 1000)));
-        assertEquals("P01", stats.estrella().getCodigo());
+        assertEquals("P01", stats.rankingPorIngresos()[0].getCodigo());
         assertEquals(7000, stats.rankingPorIngresos()[0].getIngresos());
         assertEquals(7, stats.rankingPorIngresos()[0].getUnidades());
     }
@@ -101,13 +99,13 @@ class EstadisticasServiceTest {
     void empateDeIngresosLoGanaElDeMasUnidades() {
         // Los dos suman 2000, pero P02 vendió 4 unidades.
         EstadisticasService stats = con(venta("V1", 30, linea("P01", 1, 2000), linea("P02", 4, 500)));
-        assertEquals("P02", stats.estrella().getCodigo());
+        assertEquals("P02", stats.rankingPorIngresos()[0].getCodigo());
     }
 
     @Test
     void empateTotalSeResuelvePorCodigo() {
         EstadisticasService stats = con(venta("V1", 30, linea("P09", 2, 1000), linea("P03", 2, 1000)));
-        assertEquals("P03", stats.estrella().getCodigo());
+        assertEquals("P03", stats.rankingPorIngresos()[0].getCodigo());
     }
 
     // ---------- Más vendidos ----------
@@ -117,13 +115,13 @@ class EstadisticasServiceTest {
         EstadisticasService stats = con(
                 venta("V1", 30, linea("P01", 1, 9000), linea("P02", 5, 100)),
                 venta("V2", 30, linea("P03", 3, 100), linea("P02", 1, 100)));
-        assertArrayEquals(new String[]{"P02", "P03", "P01"}, codigos(stats.masVendidos()));
+        assertArrayEquals(new String[]{"P02", "P03", "P01"}, codigos(stats.rankingPorUnidades()));
     }
 
     @Test
     void lineasConCantidadCeroSeIgnoran() {
         EstadisticasService stats = con(venta("V1", 30, linea("P01", 0, 1000), linea("P02", 1, 10)));
-        assertArrayEquals(new String[]{"P02"}, codigos(stats.masVendidos()));
+        assertArrayEquals(new String[]{"P02"}, codigos(stats.rankingPorUnidades()));
     }
 
     // ---------- Peores pedidos ----------

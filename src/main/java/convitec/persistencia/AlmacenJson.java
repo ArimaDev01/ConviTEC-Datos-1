@@ -3,14 +3,12 @@ package convitec.persistencia;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
-import com.google.gson.Strictness;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.reflect.Array;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
@@ -95,29 +93,6 @@ public class AlmacenJson {
         }
     }
 
-    /** Para historiales que requieren conciliación. Solo la ausencia del archivo equivale
-     * a un primer arranque. Una lectura inválida conserva el original en su ubicación. */
-    public <T> T[] cargarEstricto(String archivo, Class<T[]> tipo) {
-        Path origen = carpeta.resolve(archivo);
-        try {
-            String texto = Files.readString(origen, StandardCharsets.UTF_8);
-            T[] datos = gson.newBuilder().setStrictness(Strictness.STRICT).create().fromJson(texto, tipo);
-            if (datos == null) {
-                throw new IllegalStateException("Se esperaba un arreglo en " + origen);
-            }
-            return datos;
-        } catch (NoSuchFileException e) {
-            if (Files.notExists(carpeta.resolve(archivo + ".danado"))) {
-                return tipo.cast(Array.newInstance(tipo.getComponentType(), 0));
-            }
-            throw new IllegalStateException("Hay un respaldo dañado que requiere conciliación: " + origen, e);
-        } catch (JsonParseException e) {
-            throw new IllegalStateException("Contenido inválido en " + origen, e);
-        } catch (IOException e) {
-            throw new UncheckedIOException("No se pudo leer " + origen, e);
-        }
-    }
-
     private static void borrarSinFallar(Path archivo) {
         if (archivo == null) {
             return;
@@ -127,10 +102,5 @@ public class AlmacenJson {
         } catch (IOException ignorado) {
             // Si no se puede borrar el temporal, el error importante ya se está reportando.
         }
-    }
-
-    /** True si el archivo ya fue guardado alguna vez (sirve para saber si es el primer arranque). */
-    public boolean existe(String archivo) {
-        return Files.exists(carpeta.resolve(archivo));
     }
 }

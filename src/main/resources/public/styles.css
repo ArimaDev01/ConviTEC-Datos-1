@@ -40,14 +40,6 @@ body {
 .sede { opacity: 0.9; }
 .estado { display: flex; align-items: center; gap: 10px; }
 .reloj { font-variant-numeric: tabular-nums; }
-.aviso {
-  background: var(--acento);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
-  padding: 3px 8px;
-  border-radius: 999px;
-}
 
 .pestanas {
   display: flex;
@@ -120,7 +112,6 @@ td.vacio { text-align: center; color: var(--suave); padding: 20px; }
   color: var(--suave);
 }
 .etiqueta.PENDIENTE { background: #fff1d6; color: #8a5a00; }
-.etiqueta.EN_RUTA { background: #dcebff; color: #0b4fa8; }
 .etiqueta.ENTREGADO { background: var(--ok-fondo); color: var(--ok); }
 .etiqueta.CANCELADO { background: var(--error-fondo); color: var(--error); }
 

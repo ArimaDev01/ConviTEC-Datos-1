@@ -80,13 +80,13 @@ class AlmacenJsonTest {
     @Test
     void guardarArregloVacio() {
         almacen.guardar("ventas.json", new Pedido[0]);
-        assertTrue(almacen.existe("ventas.json"));
+        assertTrue(Files.exists(tmp.resolve("ALA/ventas.json")));
         assertEquals(0, almacen.cargar("ventas.json", Pedido[].class).length);
     }
 
     @Test
     void archivoInexistenteDevuelveArregloVacio() {
-        assertFalse(almacen.existe("pedidos.json"));
+        assertFalse(Files.exists(tmp.resolve("ALA/pedidos.json")));
         Pedido[] cargados = almacen.cargar("pedidos.json", Pedido[].class);
         assertNotNull(cargados);
         assertEquals(0, cargados.length);
@@ -151,7 +151,7 @@ class AlmacenJsonTest {
         }
         assertNull(primerError[0], () -> "un guardado falló: " + primerError[0]);
         assertEquals(2, almacen.cargar("pedidos.json", Pedido[].class).length);
-        assertFalse(almacen.existe("pedidos.json.danado"));
+        assertFalse(Files.exists(tmp.resolve("ALA/pedidos.json.danado")));
     }
 
     @Test

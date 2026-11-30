@@ -1,18 +1,11 @@
 package convitec.grafo;
 
 import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonDeserializer;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
-import com.google.gson.JsonPrimitive;
-import com.google.gson.Strictness;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 
 /**
@@ -29,33 +22,8 @@ public class Grafo {
     private final String[] nombres;
     private final int[][] matriz;
 
-    /** Gson convierte el arreglo JSON directamente en un RutaJson[]. */
-    private record RutaJson(String origen, String destino, int tiempo) {
-        static RutaJson leer(JsonElement elemento) {
-            if (!elemento.isJsonObject()) {
-                throw new JsonParseException("Cada ruta debe ser un objeto");
-            }
-            JsonObject objeto = elemento.getAsJsonObject();
-            String origen = leerNombre(objeto, "origen");
-            String destino = leerNombre(objeto, "destino");
-            if (!(objeto.get("tiempo") instanceof JsonPrimitive tiempo) || !tiempo.isNumber()) {
-                throw new JsonParseException("El tiempo debe ser un número entero de minutos");
-            }
-            try {
-                // La conversión exacta evita redondear minutos fraccionarios al pasar por double.
-                return new RutaJson(origen, destino, tiempo.getAsBigDecimal().intValueExact());
-            } catch (NumberFormatException | ArithmeticException e) {
-                throw new JsonParseException("El tiempo debe ser un entero dentro del rango int", e);
-            }
-        }
-
-        private static String leerNombre(JsonObject objeto, String campo) {
-            if (!(objeto.get(campo) instanceof JsonPrimitive nombre) || !nombre.isString()) {
-                throw new JsonParseException("El campo " + campo + " debe ser texto");
-            }
-            return nombre.getAsString();
-        }
-    }
+    /** Una entrada de rutas.json. El campo "ruta" del archivo no se usa. */
+    private record RutaJson(String origen, String destino, int tiempo) { }
 
     private Grafo(String[] nombres) {
         this.nombres = nombres;
@@ -129,13 +97,9 @@ public class Grafo {
         return nombres[i];
     }
 
-    /** Devuelve una copia del arreglo para proteger los nombres y sus índices. */
+    /** Todos los lugares del grafo. */
     public String[] lugares() {
-        String[] copia = new String[nombres.length];
-        for (int i = 0; i < nombres.length; i++) {
-            copia[i] = nombres[i];
-        }
-        return copia;
+        return nombres;
     }
 
     /**
@@ -151,31 +115,22 @@ public class Grafo {
 
     private static RutaJson[] leerRutas(Path archivo) {
         try {
-            String contenido = Files.readString(archivo, StandardCharsets.UTF_8);
-            if (contenido.isBlank()) {
-                throw new IllegalStateException("El archivo de rutas " + archivo + " está vacío");
-            }
-            JsonDeserializer<RutaJson> lectorRuta = (elemento, tipo, contexto) -> RutaJson.leer(elemento);
-            Gson gson = new GsonBuilder().setStrictness(Strictness.STRICT)
-                    .registerTypeAdapter(RutaJson.class, lectorRuta).create();
-            RutaJson[] rutas = gson.fromJson(contenido, RutaJson[].class);
+            RutaJson[] rutas = new Gson().fromJson(Files.readString(archivo, StandardCharsets.UTF_8), RutaJson[].class);
             if (rutas == null || rutas.length == 0) {
                 throw new IllegalStateException("El archivo " + archivo + " no contiene rutas");
             }
             return rutas;
-        } catch (NoSuchFileException e) {
-            throw new IllegalStateException("Falta el archivo de rutas " + archivo, e);
         } catch (IOException e) {
             throw new IllegalStateException("No se pudo leer el archivo de rutas " + archivo, e);
         } catch (JsonParseException e) {
-            throw new IllegalStateException("El archivo de rutas " + archivo
-                    + " no es JSON válido para un arreglo de rutas: " + e.getMessage(), e);
+            throw new IllegalStateException("El archivo de rutas " + archivo + " no es JSON válido: " + e.getMessage(), e);
         }
     }
 
     private static void validarRuta(RutaJson ruta, int indice) {
         String descripcion = "La ruta #" + (indice + 1);
-        if (ruta == null || ruta.origen.isBlank() || ruta.destino.isBlank()) {
+        if (ruta == null || ruta.origen == null || ruta.destino == null
+                || ruta.origen.isBlank() || ruta.destino.isBlank()) {
             throw new IllegalStateException(descripcion + " debe tener origen y destino no vacíos");
         }
         if (ruta.tiempo <= 0) {

@@ -30,7 +30,7 @@ import java.nio.file.Path;
  * app.json        { "rabbitHost": "192.168.0.10", "rabbitPuerto": 5672, "rabbitUsuario": "convitec",
  *                   "rabbitClave": "...", "carpetaDatos": "data" }
  *
- * rutas.json      lo lee el grafo (P2); aquí solo se da su ruta con getRutaRutas().
+ * rutas.json      lo lee el grafo; aquí solo se da su ruta con getRutaRutas().
  * </pre>
  */
 public class Config {
@@ -99,11 +99,7 @@ public class Config {
 
     /** Las sedes en el orden de sedes.json. */
     public Sede[] getSedes() {
-        Sede[] copia = new Sede[sedes.length];
-        for (int i = 0; i < sedes.length; i++) {
-            copia[i] = sedes[i];
-        }
-        return copia;
+        return sedes;
     }
 
     public int getCantidadSedes() {
@@ -124,22 +120,9 @@ public class Config {
         return buscarIndice(sedes, codigoSede);
     }
 
-    /**
-     * Catálogo inicial (productos con sus existencias de arranque), para el primer arranque
-     * de la sede cuando todavía no hay data/SEDE/inventario.json. Cada llamada devuelve
-     * nodos nuevos, así modificarlos no cambia la configuración.
-     */
+    /** Catálogo de productos.json, para el primer arranque (cuando no hay data/SEDE/inventario.json). */
     public NodoCatalogo[] getProductosIniciales() {
-        NodoCatalogo[] copia = new NodoCatalogo[productosIniciales.length];
-        for (int i = 0; i < productosIniciales.length; i++) {
-            NodoCatalogo original = productosIniciales[i];
-            NodoCatalogo nuevo = new NodoCatalogo(original.getProducto(), original.getCantidadSedes());
-            for (int s = 0; s < original.getCantidadSedes(); s++) {
-                nuevo.setExistencia(s, original.getExistencia(s));
-            }
-            copia[i] = nuevo;
-        }
-        return copia;
+        return productosIniciales;
     }
 
     public String getRabbitHost() { return app.rabbitHost; }

@@ -29,7 +29,7 @@ import java.time.temporal.ChronoUnit;
  *       otras, empezando por la que más tiene (según la copia del inventario global).</li>
  *   <li><b>Reservar</b>: lo local se aparta directo; a cada otra sede se le envía RESERVAR y se
  *       esperan sus RESPUESTA, como máximo 5 s. Si una rechaza o no contesta, se cancela.</li>
- *   <li><b>Verificar la ruta</b> con el Dijkstra de P2 (las ventas de mostrador no la necesitan).</li>
+ *   <li><b>Verificar la ruta</b> con Dijkstra (las ventas de mostrador no la necesitan).</li>
  *   <li><b>Confirmar</b> (CONFIRMAR a las sedes participantes) o <b>cancelar</b> (LIBERAR).</li>
  * </ol>
  * Un pedido confirmado queda PENDIENTE, entra a la cola de entregas y genera su venta.
@@ -39,9 +39,9 @@ import java.time.temporal.ChronoUnit;
  * no compiten por las mismas unidades locales a medio reservar.
  *
  * Archivos en data/SEDE/: pedidos.json y ventas.json. La cola de pendientes no se guarda
- * aparte: al arrancar se reconstruye con los pedidos PENDIENTE o EN_RUTA, en el mismo orden.
+ * aparte: al arrancar se reconstruye con los pedidos PENDIENTE, en el mismo orden.
  */
-public class PedidoService {
+public class PedidoService implements DespachoService.FuentePedidos {
     static final String ARCHIVO_PEDIDOS = "pedidos.json";
     static final String ARCHIVO_VENTAS = "ventas.json";
     /** Tiempo máximo de espera de las respuestas de las otras sedes. */
@@ -142,6 +142,15 @@ public class PedidoService {
                 return ResultadoPedido.rechazado(motivo, pedido);
             }
 
+            // Primero se avisa a las otras sedes: si falla, todavía se puede cancelar y liberar todo.
+            try {
+                avisarParticipantes(pedido, TipoMensaje.CONFIRMAR);
+            } catch (RuntimeException e) {
+                motivo = "No se pudo confirmar con las otras sedes: " + e.getMessage();
+                cancelar(pedido, motivo);
+                guardar();
+                return ResultadoPedido.rechazado(motivo, pedido);
+            }
             confirmar(pedido, fecha);
             guardar();
             return ResultadoPedido.aceptado(pedido);
@@ -302,10 +311,9 @@ public class PedidoService {
         }
     }
 
-    /** Confirma las reservas en todas las sedes participantes, crea la venta y encola el pedido. */
+    /** Cierra las reservas locales, crea la venta y encola el pedido. */
     private void confirmar(Pedido pedido, String fecha) {
         inventario.confirmar(pedido.getId());
-        avisarParticipantes(pedido, TipoMensaje.CONFIRMAR);
         Venta venta = new Venta(pedido, fecha);
         synchronized (this) {
             ventas.agregar(venta);
@@ -376,10 +384,8 @@ public class PedidoService {
         return pedidos.toArray(new Pedido[0]);
     }
 
-    /**
-     * La cola real de pedidos que esperan entrega (la usa DespachoService de P2).
-     * Quien la recorra o la modifique debe hacerlo dentro de {@code synchronized (cola) { ... }}.
-     */
+    /** La cola de pedidos que esperan entrega. Quien la use debe hacerlo dentro de synchronized (cola). */
+    @Override
     public Cola<Pedido> pendientes() {
         return pendientes;
     }
@@ -396,10 +402,17 @@ public class PedidoService {
         return ventas.toArray(new Venta[0]);
     }
 
-    /**
-     * Para DespachoService (P2): el pedido llegó a su destino. Lo marca ENTREGADO, guarda el
-     * tiempo en el pedido y en su venta y guarda los archivos. Devuelve false si no existe.
-     */
+    @Override
+    public boolean confirmarEntregas(String[] pedidoIds, int tiempoAcumulado) {
+        for (String id : pedidoIds) {
+            if (!marcarEntregado(id, tiempoAcumulado)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** El pedido llegó a su destino: lo marca ENTREGADO con su tiempo, en el pedido y en su venta. */
     public boolean marcarEntregado(String pedidoId, int tiempoEntrega) {
         boolean encontrado = false;
         synchronized (this) {
@@ -447,7 +460,7 @@ public class PedidoService {
             }
             pedidos.agregar(pedido);
             consecutivo = Math.max(consecutivo, numeroDe(pedido.getId()));
-            if (pedido.getEstado() == EstadoPedido.PENDIENTE || pedido.getEstado() == EstadoPedido.EN_RUTA) {
+            if (pedido.getEstado() == EstadoPedido.PENDIENTE) {
                 pendientes.encolar(pedido);
             }
         }

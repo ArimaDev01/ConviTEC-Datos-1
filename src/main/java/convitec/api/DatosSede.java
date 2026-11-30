@@ -1,5 +1,6 @@
 package convitec.api;
 
+import convitec.grafo.Grafo;
 import convitec.modelo.LineaPedido;
 import convitec.modelo.NodoCatalogo;
 import convitec.modelo.PasoRecorrido;
@@ -7,41 +8,63 @@ import convitec.modelo.Pedido;
 import convitec.modelo.Recorrido;
 import convitec.modelo.ResultadoPedido;
 import convitec.modelo.Venta;
+import convitec.servicios.DespachoService;
+import convitec.servicios.InventarioService;
+import convitec.servicios.PedidoService;
+import convitec.servicios.RelojVirtual;
 
-/**
- * Todo lo que la API necesita de una sede. ServidorRest solo conoce esta interfaz,
- * así se puede arrancar con DatosFalsos mientras P2 y P3 terminan sus servicios,
- * y después cambiar a los servicios reales sin tocar las rutas.
- *
- * Los métodos que fallan por una entrada inválida lanzan IllegalArgumentException
- * con un mensaje para el dependiente; la API lo devuelve como HTTP 400.
- */
-public interface DatosSede {
+/** Lo que la API necesita de una sede: junta sus servicios en un solo lugar. */
+public final class DatosSede {
+    private final Grafo grafo;
+    private final InventarioService inventario;
+    private final PedidoService pedidos;
+    private final DespachoService despacho;
+    private final RelojVirtual reloj;
 
-    /** Código, nombre y ubicación de la sede, las demás sedes y los destinos posibles. */
-    InfoSede info();
+    public DatosSede(Grafo grafo, InventarioService inventario, PedidoService pedidos,
+                       DespachoService despacho, RelojVirtual reloj) {
+        this.grafo = grafo;
+        this.inventario = inventario;
+        this.pedidos = pedidos;
+        this.despacho = despacho;
+        this.reloj = reloj;
+    }
 
-    /** Catálogo global: cada producto con su existencia en todas las sedes, ordenado por código. */
-    NodoCatalogo[] catalogo();
+    public InfoSede info() {
+        return new InfoSede(inventario.getSedeLocal(), inventario.getIndiceLocal(), inventario.getSedes(),
+                grafo.lugares(), reloj.horaVirtual());
+    }
 
-    /** Suma unidades al inventario local. Rechaza cantidad &lt;= 0 y productos inexistentes. */
-    void agregarUnidades(String codigo, int cantidad);
+    public NodoCatalogo[] catalogo() {
+        return inventario.productos();
+    }
 
-    /** Valida existencias y ruta; si algo falla, el resultado viene con ok = false y el motivo. */
-    ResultadoPedido registrarPedido(String destino, boolean mostrador, LineaPedido[] items);
+    public void agregarUnidades(String codigo, int cantidad) {
+        inventario.agregarUnidades(codigo, cantidad);
+    }
 
-    /** Historial: todos los pedidos de la sede, en cualquier estado. */
-    Pedido[] pedidos();
+    public ResultadoPedido registrarPedido(String destino, boolean mostrador, LineaPedido[] items) {
+        return pedidos.registrar(destino, mostrador, items);
+    }
 
-    /** Pedidos confirmados que esperan entrega, en orden de llegada. */
-    Pedido[] pendientes();
+    public Pedido[] pedidos() {
+        return pedidos.pedidos();
+    }
 
-    /** Calcula y hace la siguiente entrega del recorrido actual; null si no hay pendientes alcanzables. */
-    PasoRecorrido siguientePaso();
+    public Pedido[] pendientes() {
+        return pedidos.pendientesArreglo();
+    }
 
-    /** Recorridos de entrega, el más reciente al final. */
-    Recorrido[] recorridos();
+    public PasoRecorrido siguientePaso() {
+        return despacho.siguientePaso();
+    }
 
-    /** Historial de ventas de la sede. */
-    Venta[] ventas();
+    public Recorrido[] recorridos() {
+        return despacho.recorridos();
+    }
+
+    /** La venta se registra al confirmar el pedido. */
+    public Venta[] ventas() {
+        return pedidos.ventas();
+    }
 }

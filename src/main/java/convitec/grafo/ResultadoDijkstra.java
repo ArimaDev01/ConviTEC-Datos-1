@@ -1,6 +1,6 @@
 package convitec.grafo;
 
-/** Resultado de caminos mínimos desde un origen, sin exponer sus arreglos internos. */
+/** Resultado de Dijkstra desde un origen: distancias y caminos. */
 public class ResultadoDijkstra {
 
     /** Distancia de un destino inalcanzable o inexistente; ninguna distancia válida es negativa. */
@@ -11,24 +11,14 @@ public class ResultadoDijkstra {
     private final int[] distancias;
     private final int[] predecesores;
 
-    /** Uso interno de Dijkstra; copia los arreglos para no conservar referencias modificables ajenas. */
     ResultadoDijkstra(String[] nombres, int origen, int[] distancias, int[] predecesores) {
+        this.nombres = nombres;
         this.origen = origen;
-        this.nombres = new String[nombres.length];
-        this.distancias = new int[distancias.length];
-        this.predecesores = new int[predecesores.length];
-        for (int i = 0; i < nombres.length; i++) {
-            this.nombres[i] = nombres[i];
-            this.distancias[i] = distancias[i];
-            this.predecesores[i] = predecesores[i];
-        }
+        this.distancias = distancias;
+        this.predecesores = predecesores;
     }
 
-    /**
-     * Devuelve el mínimo en minutos, incluido 0 para el origen e Integer.MAX_VALUE
-     * si ese es el mínimo exacto. Devuelve INALCANZABLE para destinos desconectados,
-     * inexistentes, null o en blanco. El nombre se compara exactamente, con sus tildes.
-     */
+    /** Minutos mínimos hasta el destino, o INALCANZABLE si no hay camino o no existe. */
     public int distancia(String destino) {
         int indice = indiceDe(destino);
         return indice == -1 ? INALCANZABLE : distancias[indice];

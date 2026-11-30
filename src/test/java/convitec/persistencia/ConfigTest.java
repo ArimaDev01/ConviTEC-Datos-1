@@ -74,13 +74,6 @@ class ConfigTest {
     }
 
     @Test
-    void modificarLosProductosInicialesNoCambiaLaConfig() {
-        Config c = cargar("ALA");
-        c.getProductosIniciales()[0].setExistencia(0, 999);
-        assertEquals(10, c.getProductosIniciales()[0].getExistencia(0));
-    }
-
-    @Test
     void cargaAppYRutas() {
         Config c = cargar("LIM");
         assertEquals("192.168.0.10", c.getRabbitHost());

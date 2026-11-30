@@ -55,12 +55,6 @@ java -jar target/convitec.jar ALA
 
 Luego se abre `http://localhost:7002` (el puerto de la sede en `sedes.json`).
 
-Para ver solo la página con datos de ejemplo en memoria, sin archivos de configuración ni RabbitMQ:
-
-```bash
-java -jar target/convitec.jar ALA --demo
-```
-
 ### Las 4 sedes en 2 computadoras
 
 1. Instalar RabbitMQ en la computadora A y crear el usuario `convitec` (el usuario `guest` solo funciona en `localhost`).
@@ -159,47 +153,15 @@ Un pedido que no se puede completar (sin existencias o destino inalcanzable) res
 
 ## Estructura del código
 
-| Paquete | Contenido | Responsable |
-|---|---|---|
-| `convitec.modelo` | entidades: Producto, Sede, Pedido, Venta, Reserva, Mensaje, Recorrido… | P1 |
-| `convitec.estructuras` | ListaEnlazada, Cola, ArbolAVL, Comparador y merge sort propios | P1 |
-| `convitec.persistencia` | AlmacenJson (archivos de cada sede) y Config | P1 |
-| `convitec.grafo` | grafo con matriz de adyacencia, Dijkstra y planificador | P2 |
-| `convitec.mensajeria` | cliente de RabbitMQ | P3 |
-| `convitec.servicios` | inventario, pedidos, despacho, reloj y estadísticas | P2, P3 y P4 |
-| `convitec.api` | servidor REST y página web (`src/main/resources/public`) | P4 |
-
-## Integración de rutas y despachos
-
-El arranque normal de `App` crea un grafo desde `config/rutas.json` y pasa a P3
-`Dijkstra.calcular(grafo, sede.getUbicacion())::alcanzable` para validar pedidos.
-La misma matriz alimenta al planificador. Cada selección recalcula las distancias desde
-la última entrega. Un empate favorece al primer destino pendiente en la cola.
-
-```java
-DespachoService despacho = DespachoService.crear(config, new PlanificadorRutas(grafo),
-        new PedidosParaDespacho(pedidos));
-RelojVirtual reloj = RelojVirtual.crear(config, despacho);
-```
-
-Una instancia por sede. `siguientePaso()` devuelve el paso entregado o `null` si no hay
-destinos alcanzables. `despacharTodo()` atiende el lote inicial. Los pedidos nuevos esperan
-la siguiente salida. `recorridos()` entrega copias del historial para la API. La venta
-existente recibe el tiempo acumulado al entregar. El historial web y las estadísticas
-consultan las ventas asociadas a pedidos entregados, incluidas las entregas locales de cero minutos.
-
-El reloj se inicia con `iniciar()` y se detiene con `detener()`. Antes de solicitar la salida
-de las 11:00 o 15:00 virtuales, registra el intento en `data/<SEDE>/salidas.json`.
-Un arranque tardío, un minuto perdido o una salida que coincide con otro recorrido no genera
-un despacho de recuperación. Si el proceso termina entre registrar el intento y despachar,
-esa salida queda consumida.
-
-`data/<SEDE>/recorridos.json` se guarda al iniciar una entrega, después de cada paso y al
-finalizar. Cada archivo se reemplaza individualmente. Ante un recorrido interrumpido o una
-confirmación incierta, consultar `getMotivoBloqueo()`, conservar los archivos y conciliar
-los IDs y tiempos con `pedidos.json` y `ventas.json` antes de reiniciar esa sede.
-Ante un fallo aislado de escritura del historial en un proceso vivo, `guardarRecorridos()`
-permite reintentar sin volver a confirmar pedidos.
+| Paquete | Contenido |
+|---|---|
+| `convitec.modelo` | entidades: Producto, Sede, Pedido, Venta, Reserva, Mensaje, Recorrido… |
+| `convitec.estructuras` | ListaEnlazada, Cola, ArbolAVL, Comparador y merge sort propios |
+| `convitec.persistencia` | AlmacenJson (archivos de cada sede) y Config |
+| `convitec.grafo` | grafo con matriz de adyacencia, Dijkstra y planificador |
+| `convitec.mensajeria` | cliente de RabbitMQ |
+| `convitec.servicios` | inventario, pedidos, despacho, reloj y estadísticas |
+| `convitec.api` | servidor REST y página web (`src/main/resources/public`) |
 
 ## Diagrama UML de clases
 
@@ -256,7 +218,6 @@ classDiagram
         <<enumeration>>
         RESERVANDO
         PENDIENTE
-        EN_RUTA
         ENTREGADO
         CANCELADO
     }
@@ -397,7 +358,7 @@ classDiagram
         +pedidos() Pedido[]
         +pendientes() Cola~Pedido~
         +ventas() Venta[]
-        +marcarEntregado(String id, int minutos) boolean
+        +confirmarEntregas(String[] ids, int minutos) boolean
     }
     class VerificadorRutas {
         <<interface>>
@@ -415,15 +376,14 @@ classDiagram
     class FuentePedidos {
         <<interface>>
     }
-    class PedidosParaDespacho
     class RelojVirtual {
         +horaVirtual() String
         +iniciar()
         +detener()
     }
     class EstadisticasService {
-        +estrella() Producto
-        +masVendidos() Producto[]
+        +rankingPorIngresos() ResumenProducto[]
+        +rankingPorUnidades() ResumenProducto[]
         +peoresPedidos() Venta[]
     }
     class FuenteVentas {
@@ -443,11 +403,7 @@ classDiagram
     }
 
     %% ---------- API y arranque ----------
-    class DatosSede {
-        <<interface>>
-    }
-    class DatosReales
-    class DatosFalsos
+    class DatosSede
     class ServidorRest {
         +iniciar(int puerto)
         +detener()
@@ -498,24 +454,21 @@ classDiagram
     DespachoService *-- ListaEnlazada : historial
     DespachoService ..> Recorrido
     DespachoService --> AlmacenJson
-    PedidosParaDespacho ..|> FuentePedidos
-    PedidosParaDespacho --> PedidoService
+    PedidoService ..|> FuentePedidos
     RelojVirtual --> DespachoService : salidas de 11 h y 15 h
 
     EstadisticasService --> FuenteVentas
     EstadisticasService ..> Ordenamiento : mergeSort
 
-    DatosReales ..|> DatosSede
-    DatosFalsos ..|> DatosSede
-    DatosReales --> InventarioService
-    DatosReales --> PedidoService
-    DatosReales --> DespachoService
-    DatosReales --> RelojVirtual
+    DatosSede --> InventarioService
+    DatosSede --> PedidoService
+    DatosSede --> DespachoService
+    DatosSede --> RelojVirtual
     ServidorRest --> DatosSede
     ServidorRest --> EstadisticasService
 
     App ..> Config
     App ..> ClienteRabbit
     App ..> ServidorRest
-    App ..> DatosReales
+    App ..> DatosSede
 ```

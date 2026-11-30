@@ -1,10 +1,9 @@
 package convitec.modelo;
 
-/** Estados de un pedido: RESERVANDO → PENDIENTE → EN_RUTA → ENTREGADO, o CANCELADO. */
+/** Estados de un pedido: RESERVANDO → PENDIENTE → ENTREGADO, o CANCELADO. */
 public enum EstadoPedido {
     RESERVANDO,
     PENDIENTE,
-    EN_RUTA,
     ENTREGADO,
     CANCELADO
 }

@@ -73,6 +73,30 @@ class InventarioServiceTest {
     // ---------- agregarUnidades ----------
 
     @Test
+    void siRabbitEstaCaidoElStockSeCambiaIgualSinLanzarError() {
+        // Como ClienteRabbit cuando el broker se cae: enviar lanza una RuntimeException.
+        CanalMensajes caido = new CanalMensajes() {
+            @Override
+            public void enviar(Mensaje mensaje) {
+                throw new IllegalStateException("RabbitMQ caído");
+            }
+
+            @Override
+            public void alRecibir(ManejadorMensajes manejador) {
+            }
+        };
+        InventarioService sinRed = new InventarioService(Datos.sedes(), ALA, Datos.productos(), caido, null);
+
+        sinRed.agregarUnidades("P01", 5);
+        assertEquals(20, sinRed.existencia("P01", ALA));
+        assertNull(sinRed.reservar("ALA-0001", "ALA", "P01", 3));
+        assertEquals(17, sinRed.existencia("P01", ALA));
+        sinRed.liberar("ALA-0001");
+        assertEquals(20, sinRed.existencia("P01", ALA));
+    }
+
+
+    @Test
     void agregarUnidadesSumaYAvisaConStock() {
         inventario.agregarUnidades("P01", 5);
         assertEquals(20, inventario.existencia("P01", ALA));

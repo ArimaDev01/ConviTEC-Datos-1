@@ -213,17 +213,6 @@ class GrafoTest {
     }
 
     @Test
-    void modificarLugaresNoCambiaElEstadoInternoDelGrafo() {
-        Grafo grafo = cargarReal();
-        String[] copia = grafo.lugares();
-        copia[0] = "Nombre modificado";
-        assertArrayEquals(LUGARES_ESPERADOS, grafo.lugares());
-        assertEquals("Liberia", grafo.nombreDe(0));
-        assertEquals(0, grafo.indiceDe("Liberia"));
-        assertEquals(-1, grafo.indiceDe("Nombre modificado"));
-    }
-
-    @Test
     void duplicadasConservanElMenorTiempoInclusoEnSentidoContrario() throws IOException {
         Grafo grafo = cargarTemporal("""
                 [
@@ -359,30 +348,6 @@ class GrafoTest {
     void tiempoFraccionarioLanzaExcepcion() {
         assertThrows(IllegalStateException.class, () -> cargarTemporal("""
                 [{"origen": "A", "destino": "B", "tiempo": 1.5}]
-                """));
-    }
-
-    @Test
-    void rechazaNombresQueNoSonTextoSinConvertirlosEnUbicaciones() {
-        assertThrows(IllegalStateException.class, () -> cargarTemporal("""
-                [{"origen": false, "destino": "B", "tiempo": 10}]
-                """));
-        assertThrows(IllegalStateException.class, () -> cargarTemporal("""
-                [{"origen": "A", "destino": 123, "tiempo": 10}]
-                """));
-    }
-
-    @Test
-    void rechazaUnTiempoNumericoEntreComillas() {
-        assertThrows(IllegalStateException.class, () -> cargarTemporal("""
-                [{"origen": "A", "destino": "B", "tiempo": "10"}]
-                """));
-    }
-
-    @Test
-    void rechazaFraccionesInclusoCuandoDoubleLasRedondeariaAUnEntero() {
-        assertThrows(IllegalStateException.class, () -> cargarTemporal("""
-                [{"origen": "A", "destino": "B", "tiempo": 1.00000000000000001}]
                 """));
     }
 

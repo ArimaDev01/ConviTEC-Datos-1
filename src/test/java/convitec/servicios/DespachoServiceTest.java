@@ -15,9 +15,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
@@ -379,26 +376,6 @@ class DespachoServiceTest {
     }
 
     @Test
-    void pasoYRecorridosDevueltosSonCopiasCompletas() {
-        fuente.registrar("ALA-1", "Heredia");
-        PasoRecorrido paso = despacho.siguientePaso();
-        assertNotNull(paso);
-        paso.getCamino()[0] = "Alterado";
-        paso.getPedidosEntregados()[0] = "Otro ID";
-        Recorrido[] copia = despacho.recorridos();
-        copia[0].setTiempoTotal(999);
-        copia[0].setTerminado(false);
-        copia[0].getPasos()[0].getCamino()[0] = "Otro lugar";
-        copia[0].getPasos()[0].getPedidosEntregados()[0] = "Otro pedido";
-        copia[0].getPasos()[0] = null;
-        Recorrido original = despacho.recorridos()[0];
-        assertEquals(20, original.getTiempoTotal());
-        assertTrue(original.isTerminado());
-        assertArrayEquals(new String[]{"Alajuela", "Heredia"}, original.getPasos()[0].getCamino());
-        assertArrayEquals(new String[]{"ALA-1"}, original.getPasos()[0].getPedidosEntregados());
-    }
-
-    @Test
     void unPedidoCanceladoEntrePasosNoSeEntrega() {
         fuente.registrar("ALA-1", "Heredia");
         Pedido orotina = fuente.registrar("ALA-2", "Orotina");
@@ -410,37 +387,6 @@ class DespachoServiceTest {
         assertEquals(2, fuente.historial.tamano());
         assertEquals(20, despacho.recorridos()[0].getTiempoTotal());
         assertTrue(despacho.recorridos()[0].isTerminado());
-    }
-
-    @Test
-    void unPedidoRecuperadoEnRutaPuedeCompletarse() {
-        Pedido pedido = fuente.registrar("ALA-1", "Heredia");
-        pedido.setEstado(EstadoPedido.EN_RUTA);
-        despacho.despacharTodo();
-        comprobarEntrega(pedido, 20);
-    }
-
-    @Test
-    void acumuladoFueraDeIntSeRechazaAntesDeConfirmarLaSiguienteEntrega() throws IOException {
-        Path archivo = temporales.resolve("rutas.json");
-        Files.writeString(archivo, """
-                [
-                  {"origen": "A", "destino": "B", "tiempo": 1500000000},
-                  {"origen": "A", "destino": "C", "tiempo": 1600000000},
-                  {"origen": "B", "destino": "C", "tiempo": 1500000000}
-                ]
-                """, StandardCharsets.UTF_8);
-        DespachoService servicio = new DespachoService(new Sede("ALA", "Prueba", "A", 7002),
-                new PlanificadorRutas(Grafo.cargar(archivo.toString())), fuente);
-        Pedido b = fuente.registrar("ALA-1", "B");
-        Pedido c = fuente.registrar("ALA-2", "C");
-        assertNotNull(servicio.siguientePaso());
-        comprobarEntrega(b, 1500000000);
-        assertThrows(ArithmeticException.class, () -> servicio.siguientePaso());
-        assertEquals(EstadoPedido.PENDIENTE, c.getEstado());
-        assertEquals(0, fuente.ventaDe(c.getId()).getTiempoEntrega());
-        assertEquals(1500000000, servicio.recorridos()[0].getTiempoTotal());
-        assertEquals(1, fuente.entregasConfirmadas);
     }
 
     @Test
@@ -509,7 +455,7 @@ class DespachoServiceTest {
         }
 
         @Override
-        public boolean confirmarEntregas(String codigoSede, String[] ids, int acumulado) {
+        public boolean confirmarEntregas(String[] ids, int acumulado) {
             if (entro != null) {
                 entro.countDown();
                 try {
@@ -531,9 +477,8 @@ class DespachoServiceTest {
             Venta[] ventasGrupo = new Venta[ids.length];
             for (int i = 0; i < ids.length; i++) {
                 for (Pedido pedido : historial.toArray(new Pedido[0])) {
-                    if (ids[i].equals(pedido.getId()) && codigoSede.equals(pedido.getSede())
-                            && !pedido.isMostrador() && (pedido.getEstado() == EstadoPedido.PENDIENTE
-                            || pedido.getEstado() == EstadoPedido.EN_RUTA)) {
+                    if (ids[i].equals(pedido.getId()) && "ALA".equals(pedido.getSede())
+                            && !pedido.isMostrador() && pedido.getEstado() == EstadoPedido.PENDIENTE) {
                         grupo[i] = pedido;
                     }
                 }

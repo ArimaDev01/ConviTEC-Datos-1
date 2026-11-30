@@ -1,20 +1,16 @@
 package convitec.grafo;
 
-/** Calcula caminos mínimos con la matriz del grafo, en tiempo O(V²) y espacio adicional O(V). */
+/** Caminos mínimos con la matriz del grafo, en O(V²). */
 public class Dijkstra {
 
     private Dijkstra() {
     }
 
     /**
-     * Calcula las distancias y los predecesores desde una ubicación existente.
-     * La distancia -1 representa infinito mientras no se conoce un camino.
-     * En empates se procesa primero el índice menor y se conserva el primer predecesor.
+     * Distancias y predecesores desde el origen. La distancia -1 significa inalcanzable.
+     * En empates se procesa primero el índice menor.
      *
-     * @throws IllegalArgumentException si el grafo es null o el origen no existe,
-     *         es null o está en blanco; Grafo.cargar no permite grafos vacíos
-     * @throws ArithmeticException si la distancia mínima a algún vértice alcanzable
-     *         supera Integer.MAX_VALUE; no se devuelven resultados parciales
+     * @throws IllegalArgumentException si el grafo es null o el origen no existe
      */
     public static ResultadoDijkstra calcular(Grafo g, String origen) {
         if (g == null) {
@@ -37,40 +33,28 @@ public class Dijkstra {
         dist[indiceOrigen] = 0;
 
         for (int paso = 0; paso < cantidad; paso++) {
-            int actual = seleccionarMenorDistancia(dist, visitado);
+            int actual = menorNoVisitado(dist, visitado);
             if (actual == -1) {
-                break;
+                break; // lo que queda no se puede alcanzar
             }
             visitado[actual] = true;
-
-            for (int destino = 0; destino < cantidad; destino++) {
-                if (visitado[destino]) {
+            for (int vecino = 0; vecino < cantidad; vecino++) {
+                int peso = g.peso(actual, vecino);
+                if (visitado[vecino] || peso == Grafo.SIN_CONEXION) {
                     continue;
                 }
-                int peso = g.peso(actual, destino);
-                if (peso == Grafo.SIN_CONEXION) {
-                    continue;
-                }
-
-                // actual siempre tiene distancia finita; long evita desbordar al sumar.
-                long candidata = (long) dist[actual] + peso;
-                if (candidata > Integer.MAX_VALUE) {
-                    // Puede existir otra ruta más corta; no abortamos por este candidato.
-                    continue;
-                }
-                if (dist[destino] == ResultadoDijkstra.INALCANZABLE || candidata < dist[destino]) {
-                    dist[destino] = (int) candidata;
-                    prev[destino] = actual;
+                int candidata = dist[actual] + peso;
+                if (dist[vecino] == ResultadoDijkstra.INALCANZABLE || candidata < dist[vecino]) {
+                    dist[vecino] = candidata;
+                    prev[vecino] = actual;
                 }
             }
         }
-
-        comprobarDistanciasRepresentables(g, origen, dist);
         return new ResultadoDijkstra(nombres, indiceOrigen, dist, prev);
     }
 
-    /** Excluye los infinitos de la comparación, pues su representación numérica es -1. */
-    private static int seleccionarMenorDistancia(int[] dist, boolean[] visitado) {
+    /** El vértice no visitado con menor distancia conocida, o -1 si no queda ninguno alcanzable. */
+    private static int menorNoVisitado(int[] dist, boolean[] visitado) {
         int menor = -1;
         for (int i = 0; i < dist.length; i++) {
             if (!visitado[i] && dist[i] != ResultadoDijkstra.INALCANZABLE
@@ -79,25 +63,5 @@ public class Dijkstra {
             }
         }
         return menor;
-    }
-
-    /**
-     * Al terminar, una arista desde un vértice con distancia finita hacia otro aún
-     * sin distancia demuestra que este último es alcanzable, pero su mínimo no cabe
-     * en int. Esta comprobación O(V²) evita confundir desbordamiento con desconexión.
-     */
-    private static void comprobarDistanciasRepresentables(Grafo grafo, String origen, int[] dist) {
-        for (int a = 0; a < dist.length; a++) {
-            if (dist[a] == ResultadoDijkstra.INALCANZABLE) {
-                continue;
-            }
-            for (int b = 0; b < dist.length; b++) {
-                if (dist[b] == ResultadoDijkstra.INALCANZABLE
-                        && grafo.peso(a, b) != Grafo.SIN_CONEXION) {
-                    throw new ArithmeticException("La distancia mínima desde '" + origen + "' hasta '"
-                            + grafo.nombreDe(b) + "' supera Integer.MAX_VALUE minutos");
-                }
-            }
-        }
     }
 }

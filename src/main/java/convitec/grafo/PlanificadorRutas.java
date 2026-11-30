@@ -26,7 +26,6 @@ public class PlanificadorRutas {
      * @return destino, distancia en minutos y camino, o null si no hay candidato alcanzable;
      *         con un arreglo vacío valida el origen y retorna null sin ejecutar Dijkstra
      * @throws IllegalArgumentException si la ubicación actual no existe o el arreglo es null
-     * @throws ArithmeticException si Dijkstra detecta una distancia mínima fuera del rango int
      */
     public Seleccion seleccionar(String ubicacionActual, String[] destinosPendientes) {
         if (destinosPendientes == null) {
@@ -66,10 +65,7 @@ public class PlanificadorRutas {
         private Seleccion(String destino, int distancia, String[] camino) {
             this.destino = destino;
             this.distancia = distancia;
-            this.camino = new String[camino.length];
-            for (int i = 0; i < camino.length; i++) {
-                this.camino[i] = camino[i];
-            }
+            this.camino = camino;
         }
 
         public String getDestino() {
@@ -81,13 +77,9 @@ public class PlanificadorRutas {
             return distancia;
         }
 
-        /** Copia del camino, incluidos la ubicación de partida y el destino. */
+        /** El camino, incluidos la ubicación de partida y el destino. */
         public String[] getCamino() {
-            String[] copia = new String[camino.length];
-            for (int i = 0; i < camino.length; i++) {
-                copia[i] = camino[i];
-            }
-            return copia;
+            return camino;
         }
     }
 }

@@ -4,7 +4,6 @@ import convitec.estructuras.ArbolAVL;
 import convitec.estructuras.Comparador;
 import convitec.estructuras.Ordenamiento;
 import convitec.modelo.LineaPedido;
-import convitec.modelo.Producto;
 import convitec.modelo.Venta;
 
 /**
@@ -41,22 +40,6 @@ public class EstadisticasService {
             throw new IllegalArgumentException("La fuente de ventas no puede ser null");
         }
         this.fuente = fuente;
-    }
-
-    /** Producto con más ingresos (unidades × precio). null si todavía no hay ventas. */
-    public Producto estrella() {
-        ResumenProducto[] ranking = rankingPorIngresos();
-        return ranking.length == 0 ? null : ranking[0].comoProducto();
-    }
-
-    /** Productos de más a menos unidades vendidas. Vacío si no hay ventas. */
-    public Producto[] masVendidos() {
-        ResumenProducto[] ranking = rankingPorUnidades();
-        Producto[] productos = new Producto[ranking.length];
-        for (int i = 0; i < ranking.length; i++) {
-            productos[i] = ranking[i].comoProducto();
-        }
-        return productos;
     }
 
     /**

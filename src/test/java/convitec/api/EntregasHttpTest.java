@@ -16,7 +16,6 @@ import convitec.servicios.DespachoService;
 import convitec.servicios.EstadisticasService;
 import convitec.servicios.InventarioService;
 import convitec.servicios.PedidoService;
-import convitec.servicios.PedidosParaDespacho;
 import convitec.servicios.RelojVirtual;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,10 +27,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
-import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneOffset;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -62,9 +58,9 @@ class EntregasHttpTest {
         inventario.iniciar();
         pedidos.iniciar();
         DespachoService despacho = new DespachoService(sede, new PlanificadorRutas(grafo),
-                new PedidosParaDespacho(pedidos), carpeta);
-        RelojVirtual reloj = new RelojVirtual(despacho, Clock.fixed(Instant.ofEpochSecond(659), ZoneOffset.UTC));
-        DatosReales datos = new DatosReales(grafo, inventario, pedidos, despacho, reloj);
+                pedidos, carpeta);
+        RelojVirtual reloj = new RelojVirtual(despacho::despacharTodo, () -> 659);
+        DatosSede datos = new DatosSede(grafo, inventario, pedidos, despacho, reloj);
         servidor = new ServidorRest(datos, new EstadisticasService(datos::ventas));
         int puerto = servidor.iniciar("127.0.0.1", 0);
         api = URI.create("http://127.0.0.1:" + puerto + "/api/");
@@ -80,13 +76,13 @@ class EntregasHttpTest {
     @Test
     void apiExponeElCaminoYLosTiemposDeLaEntregaReal() throws Exception {
         JsonObject sede = get("sede").getAsJsonObject();
-        assertFalse(sede.get("datosFalsos").getAsBoolean());
         assertEquals(13, sede.getAsJsonArray("destinos").size());
         assertEquals("10:59", sede.get("horaVirtual").getAsString());
         String id = registrar("Heredia");
         assertEquals(1, get("pedidos/pendientes").getAsJsonArray().size());
-        assertEquals(0, get("ventas").getAsJsonArray().size());
-        assertEquals(0, get("estadisticas").getAsJsonObject().get("cantidadVentas").getAsInt());
+        // La venta existe desde que se confirma, todavía sin tiempo de entrega.
+        assertEquals(1, get("ventas").getAsJsonArray().size());
+        assertEquals(1, get("estadisticas").getAsJsonObject().get("cantidadVentas").getAsInt());
 
         JsonObject entrega = post("entregas/siguiente", "").getAsJsonObject();
         JsonObject paso = entrega.getAsJsonObject("paso");
@@ -108,7 +104,6 @@ class EntregasHttpTest {
     @Test
     void ventaEntregadaEnLaSedeApareceConCeroMinutos() throws Exception {
         String id = registrar("Alajuela");
-        assertEquals(0, get("ventas").getAsJsonArray().size());
         post("entregas/siguiente", "");
         JsonObject venta = get("ventas").getAsJsonArray().get(0).getAsJsonObject();
         assertEquals(id, venta.get("pedidoId").getAsString());

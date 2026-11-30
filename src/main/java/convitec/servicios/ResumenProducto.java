@@ -1,7 +1,5 @@
 package convitec.servicios;
 
-import convitec.modelo.Producto;
-
 /**
  * Totales de un producto en las ventas de la sede: unidades vendidas e ingresos
  * (suma de cantidad × precio unitario de cada línea donde aparece).
@@ -9,7 +7,6 @@ import convitec.modelo.Producto;
 public class ResumenProducto {
     private final String codigo;
     private final String nombre;
-    private double ultimoPrecio;
     private int unidades;
     private double ingresos;
 
@@ -22,7 +19,6 @@ public class ResumenProducto {
     void sumar(int cantidad, double precioUnitario) {
         unidades += cantidad;
         ingresos += cantidad * precioUnitario;
-        ultimoPrecio = precioUnitario;
     }
 
     public String getCodigo() { return codigo; }
@@ -30,8 +26,4 @@ public class ResumenProducto {
     public int getUnidades() { return unidades; }
     public double getIngresos() { return ingresos; }
 
-    /** El producto con el precio de su venta más reciente (las ventas no guardan descripción ni categoría). */
-    public Producto comoProducto() {
-        return new Producto(codigo, nombre, "", "", ultimoPrecio);
-    }
 }
