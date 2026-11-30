@@ -55,6 +55,19 @@ java -jar target/convitec.jar ALA
 
 Luego se abre `http://localhost:7002` (el puerto de la sede en `sedes.json`).
 
+### Desde IntelliJ
+
+En la lista de ejecución (arriba a la derecha) ya vienen estas opciones, guardadas en la carpeta `.run/`:
+
+| Opción | Qué arranca |
+|---|---|
+| **Las 4 sedes** | LIB, ALA, SJO y LIM, cada una en su pestaña de la consola |
+| **Computadora A (LIB y ALA)** / **Computadora B (SJO y LIM)** | las dos sedes de cada computadora en la defensa |
+| **Sede LIB (Liberia)**, etc. | una sola sede |
+
+Se elige la opción y se toca ▶. Cada consola muestra un enlace `http://localhost:<puerto>` que abre la página
+de esa sede. ⏹ las detiene.
+
 ### Las 4 sedes en 2 computadoras
 
 1. Instalar RabbitMQ en la computadora A y crear el usuario `convitec` (el usuario `guest` solo funciona en `localhost`).

@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Las 4 sedes" type="CompoundRunConfigurationType">
+    <toRun name="Sede LIB (Liberia)" type="Application" />
+    <toRun name="Sede ALA (Alajuela)" type="Application" />
+    <toRun name="Sede SJO (San José)" type="Application" />
+    <toRun name="Sede LIM (Limón)" type="Application" />
+    <method v="2" />
+  </configuration>
+</component>

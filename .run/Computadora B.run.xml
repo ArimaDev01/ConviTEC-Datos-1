@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Computadora B (SJO y LIM)" type="CompoundRunConfigurationType">
+    <toRun name="Sede SJO (San José)" type="Application" />
+    <toRun name="Sede LIM (Limón)" type="Application" />
+    <method v="2" />
+  </configuration>
+</component>
