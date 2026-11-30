@@ -142,6 +142,15 @@ public class PedidoService {
                 return ResultadoPedido.rechazado(motivo, pedido);
             }
 
+            // Primero se avisa a las otras sedes: si falla, todavía se puede cancelar y liberar todo.
+            try {
+                avisarParticipantes(pedido, TipoMensaje.CONFIRMAR);
+            } catch (RuntimeException e) {
+                motivo = "No se pudo confirmar con las otras sedes: " + e.getMessage();
+                cancelar(pedido, motivo);
+                guardar();
+                return ResultadoPedido.rechazado(motivo, pedido);
+            }
             confirmar(pedido, fecha);
             guardar();
             return ResultadoPedido.aceptado(pedido);
@@ -302,10 +311,9 @@ public class PedidoService {
         }
     }
 
-    /** Confirma las reservas en todas las sedes participantes, crea la venta y encola el pedido. */
+    /** Cierra las reservas locales, crea la venta y encola el pedido. */
     private void confirmar(Pedido pedido, String fecha) {
         inventario.confirmar(pedido.getId());
-        avisarParticipantes(pedido, TipoMensaje.CONFIRMAR);
         Venta venta = new Venta(pedido, fecha);
         synchronized (this) {
             ventas.agregar(venta);

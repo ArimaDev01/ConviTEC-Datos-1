@@ -14,9 +14,8 @@ public class InfoSede {
     private final Sede[] sedes;
     private final String[] destinos;
     private final String horaVirtual;
-    private final boolean datosFalsos;
 
-    public InfoSede(Sede sede, int indice, Sede[] sedes, String[] destinos, String horaVirtual, boolean datosFalsos) {
+    public InfoSede(Sede sede, int indice, Sede[] sedes, String[] destinos, String horaVirtual) {
         this.codigo = sede.getCodigo();
         this.nombre = sede.getNombre();
         this.ubicacion = sede.getUbicacion();
@@ -24,7 +23,6 @@ public class InfoSede {
         this.sedes = sedes;
         this.destinos = destinos;
         this.horaVirtual = horaVirtual;
-        this.datosFalsos = datosFalsos;
     }
 
     public String getCodigo() { return codigo; }
@@ -34,5 +32,4 @@ public class InfoSede {
     public Sede[] getSedes() { return sedes; }
     public String[] getDestinos() { return destinos; }
     public String getHoraVirtual() { return horaVirtual; }
-    public boolean isDatosFalsos() { return datosFalsos; }
 }

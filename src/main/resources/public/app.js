@@ -315,8 +315,7 @@ async function cargarVentas() {
     { titulo: 'Tiempo', clase: 'num' }, { titulo: 'Monto', clase: 'num' }],
     ventas.slice().reverse().map((v) => [esc(v.pedidoId), fecha(v.fecha),
       resumenLineas(v.lineas) + (v.lineas || []).map((l) => `<div class="detalle">${colones(l.precioUnitario)} c/u</div>`).join(''),
-      v.mostrador ? 'Mostrador' : 'Entrega', v.mostrador ? '—'
-        : (estado.info.datosFalsos && !v.tiempoEntrega ? 'Pendiente' : `${numero(v.tiempoEntrega)} min`),
+      v.mostrador ? 'Mostrador' : 'Entrega', v.mostrador ? '—' : (v.tiempoEntrega ? `${numero(v.tiempoEntrega)} min` : 'Pendiente'),
       colones(v.montoTotal)]),
     'Todavía no hay ventas');
 }
@@ -335,7 +334,6 @@ async function iniciar() {
   document.title = `ConviTEC · ${info.nombre}`;
   $('sede').textContent = `Sede ${info.nombre} (${info.codigo})`;
   $('hora').textContent = info.horaVirtual;
-  $('demo').hidden = !info.datosFalsos;
   $('pedido-destino').innerHTML = info.destinos.map((d) => `<option ${d === info.ubicacion ? 'selected' : ''}>${esc(d)}</option>`).join('');
 
   document.querySelectorAll('#pestanas button').forEach((b) => b.addEventListener('click', () => abrirPestana(b.dataset.tab)));

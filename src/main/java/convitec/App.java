@@ -1,7 +1,5 @@
 package convitec;
 
-import convitec.api.DatosFalsos;
-import convitec.api.DatosReales;
 import convitec.api.DatosSede;
 import convitec.api.ServidorRest;
 import convitec.grafo.Dijkstra;
@@ -22,14 +20,13 @@ import convitec.servicios.RelojVirtual;
  * <pre>
  *   java -jar target/convitec.jar ALA             usa la carpeta config/
  *   java -jar target/convitec.jar ALA otraConfig  usa otra carpeta de configuración
- *   java -jar target/convitec.jar ALA --demo      datos falsos en memoria, sin archivos ni RabbitMQ
  * </pre>
  *
  * El arranque normal recupera los datos de la sede y conecta RabbitMQ antes de atender pedidos.
  */
 public final class App {
 
-    private static final String USO = "Uso: java -jar convitec.jar <SEDE> [carpetaConfig | --demo]   (SEDE: LIB, ALA, SJO, LIM)";
+    private static final String USO = "Uso: java -jar convitec.jar <SEDE> [carpetaConfig]   (SEDE: LIB, ALA, SJO, LIM)";
 
     private App() {
     }
@@ -40,18 +37,11 @@ public final class App {
             System.exit(1);
         }
         String codigo = args[0].trim().toUpperCase();
-        boolean demo = args.length > 1 && args[1].equals("--demo");
-        String carpetaConfig = args.length > 1 && !demo ? args[1] : "config";
-
+        String carpetaConfig = args.length > 1 ? args[1] : "config";
         try {
-            if (demo) {
-                arrancarDemo(codigo);
-            } else {
-                arrancar(codigo, carpetaConfig);
-            }
+            arrancar(codigo, carpetaConfig);
         } catch (RuntimeException e) {
             System.err.println("No se pudo arrancar la sede " + codigo + ": " + e.getMessage());
-            System.err.println("Para probar solo la página: java -jar convitec.jar " + codigo + " --demo");
             System.exit(1);
         }
     }
@@ -66,8 +56,8 @@ public final class App {
         DespachoService despacho = DespachoService.crear(config, new PlanificadorRutas(grafo),
                 new PedidosParaDespacho(pedidos));
         RelojVirtual reloj = RelojVirtual.crear(config, despacho);
-        DatosSede datos = new DatosReales(grafo, inventario, pedidos, despacho, reloj);
-        ServidorRest servidor = crearServidor(datos);
+        DatosSede datos = new DatosSede(grafo, inventario, pedidos, despacho, reloj);
+        ServidorRest servidor = new ServidorRest(datos, new EstadisticasService(datos::ventas));
         int puerto = config.getSedeActual().getPuerto();
         Runnable cerrar = () -> {
             reloj.detener();
@@ -99,26 +89,9 @@ public final class App {
         anunciar(datos, puerto);
     }
 
-    private static void arrancarDemo(String codigo) {
-        DatosFalsos datos = new DatosFalsos(codigo);
-        int puerto = puertoDemo(datos);
-        ServidorRest servidor = crearServidor(datos);
-        servidor.iniciar(puerto);
-        Runtime.getRuntime().addShutdownHook(new Thread(servidor::detener));
-        anunciar(datos, puerto);
-    }
-
-    private static ServidorRest crearServidor(DatosSede datos) {
-        return new ServidorRest(datos, new EstadisticasService(datos::ventas));
-    }
-
     private static void anunciar(DatosSede datos, int puerto) {
         System.out.println("Sede " + datos.info().getCodigo() + " (" + datos.info().getNombre()
-                + ") lista en http://localhost:" + puerto + (datos.info().isDatosFalsos() ? "  [datos falsos]" : ""));
+                + ") lista en http://localhost:" + puerto);
     }
 
-    private static int puertoDemo(DatosSede datos) {
-        var info = datos.info();
-        return info.getSedes()[info.getIndice()].getPuerto();
-    }
 }

@@ -85,6 +85,33 @@ class PedidoServiceTest {
     // ---------- Pedidos aceptados ----------
 
     @Test
+    void siFallaElCONFIRMARSeCancelaYTodoVuelve() throws Exception {
+        // Canal de ALA que se cae justo al enviar CONFIRMAR.
+        convitec.mensajeria.CanalMensajes cayendose = new convitec.mensajeria.CanalMensajes() {
+            public void enviar(convitec.modelo.Mensaje m) {
+                if (m.getTipo() == convitec.modelo.TipoMensaje.CONFIRMAR) {
+                    throw new IllegalStateException("RabbitMQ caído");
+                }
+                canales[ALA].enviar(m);
+            }
+            public void alRecibir(convitec.mensajeria.ManejadorMensajes manejador) {
+                canales[ALA].alRecibir(manejador);
+            }
+        };
+        PedidoService alajuela = new PedidoService(inventarios[ALA], cayendose, new RutasFalsas(), null, ESPERA_MS);
+
+        // P01 sale de ALA (local) y P02 completo de LIM y ALA.
+        ResultadoPedido r = alajuela.registrar("Heredia", false, items("P01", 2, "P02", 15));
+        bus.sincronizar();
+
+        assertFalse(r.isOk());
+        assertEquals(EstadoPedido.CANCELADO, r.getPedido().getEstado());
+        assertEquals(15, existencia(ALA, "P01", ALA));
+        assertEquals(12, existencia(ALA, "P02", ALA));
+        assertEquals(8, existencia(LIM, "P02", LIM));
+    }
+
+    @Test
     void pedidoSoloConExistenciaLocal() throws Exception {
         ResultadoPedido r = pedidos[ALA].registrar("Heredia", false, items("P01", 4));
         assertTrue(r.isOk(), r.getMensaje());

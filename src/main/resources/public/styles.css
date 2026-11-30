@@ -40,14 +40,6 @@ body {
 .sede { opacity: 0.9; }
 .estado { display: flex; align-items: center; gap: 10px; }
 .reloj { font-variant-numeric: tabular-nums; }
-.aviso {
-  background: var(--acento);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
-  padding: 3px 8px;
-  border-radius: 999px;
-}
 
 .pestanas {
   display: flex;
