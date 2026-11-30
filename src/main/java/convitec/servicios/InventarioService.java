@@ -293,7 +293,13 @@ public class InventarioService {
         Mensaje stock = new Mensaje(TipoMensaje.STOCK, codigoLocal, para);
         stock.setCodigo(nodo.getCodigo());
         stock.setCantidad(nodo.getExistencia(indiceLocal));
-        canal.enviar(stock);
+        // STOCK es solo un aviso: si RabbitMQ está caído, el cambio local ya quedó guardado y
+        // las demás sedes se ponen al día con el próximo HOLA/STOCK. No debe cortar la operación.
+        try {
+            canal.enviar(stock);
+        } catch (RuntimeException e) {
+            System.err.println("Aviso: no se pudo avisar el stock de " + nodo.getCodigo() + ": " + e.getMessage());
+        }
     }
 
     // ---------- Apoyo ----------
