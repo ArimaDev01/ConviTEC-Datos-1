@@ -112,7 +112,6 @@ td.vacio { text-align: center; color: var(--suave); padding: 20px; }
   color: var(--suave);
 }
 .etiqueta.PENDIENTE { background: #fff1d6; color: #8a5a00; }
-.etiqueta.EN_RUTA { background: #dcebff; color: #0b4fa8; }
 .etiqueta.ENTREGADO { background: var(--ok-fondo); color: var(--ok); }
 .etiqueta.CANCELADO { background: var(--error-fondo); color: var(--error); }
 

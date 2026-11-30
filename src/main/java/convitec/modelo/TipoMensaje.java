@@ -1,6 +1,6 @@
 package convitec.modelo;
 
-/** Los seis tipos de mensaje entre sedes (sección 7 de PLAN.md). */
+/** Los seis tipos de mensaje entre sedes. */
 public enum TipoMensaje {
     /** Aviso a todas: mi existencia de un producto ahora es N. */
     STOCK,

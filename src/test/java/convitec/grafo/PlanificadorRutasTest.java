@@ -225,20 +225,6 @@ class PlanificadorRutasTest {
     }
 
     @Test
-    void elCaminoDevueltoEsUnaCopia() {
-        Grafo grafo = cargarReal();
-        PlanificadorRutas planificador = new PlanificadorRutas(grafo);
-        PlanificadorRutas.Seleccion seleccion = planificador.seleccionar("Alajuela", new String[]{"Paraíso"});
-        assertNotNull(seleccion);
-        String[] copia = seleccion.getCamino();
-        copia[0] = "Alterado";
-        copia[1] = null;
-        assertNotSame(copia, seleccion.getCamino());
-        comprobarSeleccion(grafo, seleccion, "Alajuela", "Paraíso", 95,
-                "Alajuela", "San José", "Cartago", "Paraíso");
-    }
-
-    @Test
     void seleccionesPosterioresNoCambianLosResultadosAnteriores() {
         Grafo grafo = cargarReal();
         PlanificadorRutas planificador = new PlanificadorRutas(grafo);

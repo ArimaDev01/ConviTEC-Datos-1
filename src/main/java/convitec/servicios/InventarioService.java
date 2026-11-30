@@ -119,11 +119,7 @@ public class InventarioService {
     }
 
     public Sede[] getSedes() {
-        Sede[] copia = new Sede[sedes.length];
-        for (int i = 0; i < sedes.length; i++) {
-            copia[i] = sedes[i];
-        }
-        return copia;
+        return sedes;
     }
 
     public int getIndiceLocal() {

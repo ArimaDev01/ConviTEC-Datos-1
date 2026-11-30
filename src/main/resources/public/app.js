@@ -264,7 +264,7 @@ function pintarRecorridos(recorridos) {
     const pasos = (r.pasos || []).map((p, i) => `<tr><td class="num">${i + 1}</td><td>${esc(p.desde)} → <strong>${esc(p.hasta)}</strong>
       <div class="camino">${esc((p.camino || []).join(' → '))}</div></td><td class="num">${numero(p.minutos)} min</td>
       <td class="num">${numero(p.tiempoAcumulado)} min</td><td>${esc((p.pedidosEntregados || []).join(', '))}</td></tr>`).join('');
-    return `<div class="recorrido"><h3><span>Salida ${esc(r.horaSalida)} desde ${esc(r.sede)}</span>
+    return `<div class="recorrido"><h3><span>Salida ${fecha(r.horaSalida)} desde ${esc(r.sede)}</span>
       <span>${r.terminado ? 'Terminado' : 'En curso'} · Tiempo total: ${numero(r.tiempoTotal)} min</span></h3>
       <div class="tabla-envoltura"><table><thead><tr><th class="num">#</th><th>Tramo</th><th class="num">Minutos</th><th class="num">Acumulado</th><th>Pedidos entregados</th></tr></thead>
       <tbody>${pasos || '<tr><td class="vacio" colspan="5">Sin entregas todavía</td></tr>'}</tbody></table></div></div>`;

@@ -97,13 +97,9 @@ public class Grafo {
         return nombres[i];
     }
 
-    /** Devuelve una copia del arreglo para proteger los nombres y sus índices. */
+    /** Todos los lugares del grafo. */
     public String[] lugares() {
-        String[] copia = new String[nombres.length];
-        for (int i = 0; i < nombres.length; i++) {
-            copia[i] = nombres[i];
-        }
-        return copia;
+        return nombres;
     }
 
     /**

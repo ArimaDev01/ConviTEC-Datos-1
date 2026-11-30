@@ -29,7 +29,7 @@ import java.time.temporal.ChronoUnit;
  *       otras, empezando por la que más tiene (según la copia del inventario global).</li>
  *   <li><b>Reservar</b>: lo local se aparta directo; a cada otra sede se le envía RESERVAR y se
  *       esperan sus RESPUESTA, como máximo 5 s. Si una rechaza o no contesta, se cancela.</li>
- *   <li><b>Verificar la ruta</b> con el Dijkstra de P2 (las ventas de mostrador no la necesitan).</li>
+ *   <li><b>Verificar la ruta</b> con Dijkstra (las ventas de mostrador no la necesitan).</li>
  *   <li><b>Confirmar</b> (CONFIRMAR a las sedes participantes) o <b>cancelar</b> (LIBERAR).</li>
  * </ol>
  * Un pedido confirmado queda PENDIENTE, entra a la cola de entregas y genera su venta.
@@ -39,7 +39,7 @@ import java.time.temporal.ChronoUnit;
  * no compiten por las mismas unidades locales a medio reservar.
  *
  * Archivos en data/SEDE/: pedidos.json y ventas.json. La cola de pendientes no se guarda
- * aparte: al arrancar se reconstruye con los pedidos PENDIENTE o EN_RUTA, en el mismo orden.
+ * aparte: al arrancar se reconstruye con los pedidos PENDIENTE, en el mismo orden.
  */
 public class PedidoService implements DespachoService.FuentePedidos {
     static final String ARCHIVO_PEDIDOS = "pedidos.json";
@@ -460,7 +460,7 @@ public class PedidoService implements DespachoService.FuentePedidos {
             }
             pedidos.agregar(pedido);
             consecutivo = Math.max(consecutivo, numeroDe(pedido.getId()));
-            if (pedido.getEstado() == EstadoPedido.PENDIENTE || pedido.getEstado() == EstadoPedido.EN_RUTA) {
+            if (pedido.getEstado() == EstadoPedido.PENDIENTE) {
                 pendientes.encolar(pedido);
             }
         }

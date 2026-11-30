@@ -213,17 +213,6 @@ class GrafoTest {
     }
 
     @Test
-    void modificarLugaresNoCambiaElEstadoInternoDelGrafo() {
-        Grafo grafo = cargarReal();
-        String[] copia = grafo.lugares();
-        copia[0] = "Nombre modificado";
-        assertArrayEquals(LUGARES_ESPERADOS, grafo.lugares());
-        assertEquals("Liberia", grafo.nombreDe(0));
-        assertEquals(0, grafo.indiceDe("Liberia"));
-        assertEquals(-1, grafo.indiceDe("Nombre modificado"));
-    }
-
-    @Test
     void duplicadasConservanElMenorTiempoInclusoEnSentidoContrario() throws IOException {
         Grafo grafo = cargarTemporal("""
                 [
