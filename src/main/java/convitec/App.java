@@ -11,7 +11,6 @@ import convitec.servicios.DespachoService;
 import convitec.servicios.EstadisticasService;
 import convitec.servicios.InventarioService;
 import convitec.servicios.PedidoService;
-import convitec.servicios.PedidosParaDespacho;
 import convitec.servicios.RelojVirtual;
 
 /**
@@ -53,9 +52,8 @@ public final class App {
         ClienteRabbit rabbit = new ClienteRabbit(codigo);
         InventarioService inventario = InventarioService.crear(config, rabbit);
         PedidoService pedidos = PedidoService.crear(config, inventario, rabbit, rutasDesdeSede::alcanzable);
-        DespachoService despacho = DespachoService.crear(config, new PlanificadorRutas(grafo),
-                new PedidosParaDespacho(pedidos));
-        RelojVirtual reloj = RelojVirtual.crear(config, despacho);
+        DespachoService despacho = DespachoService.crear(config, new PlanificadorRutas(grafo), pedidos);
+        RelojVirtual reloj = new RelojVirtual(despacho);
         DatosSede datos = new DatosSede(grafo, inventario, pedidos, despacho, reloj);
         ServidorRest servidor = new ServidorRest(datos, new EstadisticasService(datos::ventas));
         int puerto = config.getSedeActual().getPuerto();

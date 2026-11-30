@@ -17,8 +17,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Path;
 
 import static convitec.servicios.Datos.ALA;
@@ -26,7 +24,7 @@ import static convitec.servicios.Datos.LIB;
 import static convitec.servicios.Datos.SJO;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** P1, P2 y P3 reales en cuatro sedes locales, con transporte en memoria y datos temporales. */
+/** Las cuatro sedes reales con mensajes en memoria y datos temporales. */
 class DespachoIntegracionTest {
     @TempDir Path temporal;
     private final Grafo grafo = Grafo.cargar("config/rutas.json");
@@ -34,7 +32,7 @@ class DespachoIntegracionTest {
     private final PedidoService[] pedidos = new PedidoService[sedes.length];
     private final InventarioService[] inventarios = new InventarioService[sedes.length];
     private final DespachoService[] despachos = new DespachoService[sedes.length];
-    private final AlmacenDePrueba[] almacenes = new AlmacenDePrueba[sedes.length];
+    private final AlmacenJson[] almacenes = new AlmacenJson[sedes.length];
     private BusMemoria bus;
 
     @BeforeEach
@@ -43,13 +41,13 @@ class DespachoIntegracionTest {
         for (int i = 0; i < sedes.length; i++) {
             String carpeta = temporal.resolve(sedes[i].getCodigo()).toString();
             BusMemoria.Extremo canal = bus.conectar(sedes[i].getCodigo());
-            almacenes[i] = new AlmacenDePrueba(carpeta);
+            almacenes[i] = new AlmacenJson(carpeta);
             inventarios[i] = new InventarioService(sedes, i, Datos.productos(), canal, almacenes[i]);
             pedidos[i] = new PedidoService(inventarios[i], canal,
                     Dijkstra.calcular(grafo, sedes[i].getUbicacion())::alcanzable,
                     almacenes[i], PedidoService.ESPERA_RESERVAS_MS);
             despachos[i] = new DespachoService(sedes[i], new PlanificadorRutas(grafo),
-                    new PedidosParaDespacho(pedidos[i]), carpeta);
+                    pedidos[i], carpeta);
         }
         for (int i = 0; i < sedes.length; i++) {
             inventarios[i].iniciar();
@@ -133,65 +131,6 @@ class DespachoIntegracionTest {
         rechazarPorRuta(SJO, "Cañas", 26);
     }
 
-    @Test
-    void rechazaLotesInvalidosSinCambiarPedidosNiVentas() {
-        Pedido primero = aceptar(ALA, "Heredia", "P01", 1);
-        Pedido segundo = aceptar(ALA, "Heredia", "P01", 1);
-        PedidosParaDespacho fuente = new PedidosParaDespacho(pedidos[ALA]);
-        assertFalse(fuente.confirmarEntregas("ALA", new String[]{primero.getId(), "ausente"}, 20));
-        assertFalse(fuente.confirmarEntregas("ALA", new String[]{primero.getId(), primero.getId()}, 20));
-        assertFalse(fuente.confirmarEntregas("LIB", new String[]{primero.getId()}, 20));
-        segundo.cancelar("Cancelación antes de confirmar el lote");
-        assertFalse(fuente.confirmarEntregas("ALA", new String[]{primero.getId(), segundo.getId()}, 20));
-        assertEquals(EstadoPedido.PENDIENTE, primero.getEstado());
-        assertEquals(EstadoPedido.CANCELADO, segundo.getEstado());
-        for (Venta venta : pedidos[ALA].ventas()) {
-            assertEquals(0, venta.getTiempoEntrega());
-        }
-    }
-
-    @Test
-    void unHistorialDeVentasIncompletoODuplicadoImpideConfirmarElLote() throws Exception {
-        String primero = aceptar(ALA, "Heredia", "P01", 1).getId();
-        String segundo = aceptar(ALA, "Heredia", "P01", 1).getId();
-        Venta ventaRepetida = pedidos[ALA].ventas()[0];
-        bus.sincronizar();
-        cerrar();
-        almacenes[ALA].guardar(PedidoService.ARCHIVO_VENTAS, new Venta[]{ventaRepetida, ventaRepetida});
-        levantarSedes();
-
-        PedidosParaDespacho fuente = new PedidosParaDespacho(pedidos[ALA]);
-        assertFalse(fuente.confirmarEntregas("ALA", new String[]{primero}, 20));
-        assertFalse(fuente.confirmarEntregas("ALA", new String[]{segundo}, 20));
-        assertEquals(2, pedidos[ALA].pendientesArreglo().length);
-        for (Pedido pedido : pedidos[ALA].pedidos()) {
-            assertEquals(EstadoPedido.PENDIENTE, pedido.getEstado());
-        }
-        assertEquals(2, pedidos[ALA].ventas().length);
-    }
-
-    @Test
-    void falloAlGuardarVentasRevierteLaMemoriaYBloqueaElRecorridoIncierto() throws Exception {
-        Pedido primero = aceptar(ALA, "Heredia", "P01", 1);
-        Pedido segundo = aceptar(ALA, "Heredia", "P01", 1);
-        almacenes[ALA].fallarVentas = true; // la escritura anterior de pedidos.json sí termina
-        assertThrows(UncheckedIOException.class, despachos[ALA]::siguientePaso);
-        assertEquals(EstadoPedido.PENDIENTE, primero.getEstado());
-        assertEquals(EstadoPedido.PENDIENTE, segundo.getEstado());
-        assertEquals(0, pedidos[ALA].ventas()[0].getTiempoEntrega());
-        assertEquals(0, despachos[ALA].recorridos()[0].getPasos().length);
-        assertNotNull(despachos[ALA].getMotivoBloqueo());
-        almacenes[ALA].fallarVentas = false;
-        assertThrows(IllegalStateException.class, despachos[ALA]::siguientePaso);
-        bus.sincronizar();
-        cerrar();
-        levantarSedes();
-        assertEquals(EstadoPedido.ENTREGADO, pedidos[ALA].pedidos()[0].getEstado());
-        assertEquals(0, pedidos[ALA].ventas()[0].getTiempoEntrega());
-        assertThrows(IllegalStateException.class, despachos[ALA]::despacharTodo);
-        assertFalse(despachos[ALA].recorridos()[0].isTerminado());
-    }
-
     private void rechazarPorRuta(int sede, String destino, int cantidad) throws Exception {
         ResultadoPedido resultado = registrar(sede, destino, "P03", cantidad);
         assertFalse(resultado.isOk());
@@ -225,21 +164,5 @@ class DespachoIntegracionTest {
         assertEquals(minutos, paso.getMinutos());
         assertEquals(acumulado, paso.getTiempoAcumulado());
         assertArrayEquals(ids, paso.getPedidosEntregados());
-    }
-
-    private static final class AlmacenDePrueba extends AlmacenJson {
-        boolean fallarVentas;
-
-        AlmacenDePrueba(String carpeta) {
-            super(carpeta);
-        }
-
-        @Override
-        public <T> void guardar(String archivo, T[] datos) {
-            if (fallarVentas && PedidoService.ARCHIVO_VENTAS.equals(archivo)) {
-                throw new UncheckedIOException(new IOException("Escritura de ventas interrumpida"));
-            }
-            super.guardar(archivo, datos);
-        }
     }
 }

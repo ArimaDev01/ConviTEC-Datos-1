@@ -41,7 +41,7 @@ import java.time.temporal.ChronoUnit;
  * Archivos en data/SEDE/: pedidos.json y ventas.json. La cola de pendientes no se guarda
  * aparte: al arrancar se reconstruye con los pedidos PENDIENTE o EN_RUTA, en el mismo orden.
  */
-public class PedidoService {
+public class PedidoService implements DespachoService.FuentePedidos {
     static final String ARCHIVO_PEDIDOS = "pedidos.json";
     static final String ARCHIVO_VENTAS = "ventas.json";
     /** Tiempo máximo de espera de las respuestas de las otras sedes. */
@@ -384,10 +384,8 @@ public class PedidoService {
         return pedidos.toArray(new Pedido[0]);
     }
 
-    /**
-     * La cola real de pedidos que esperan entrega (la usa DespachoService de P2).
-     * Quien la recorra o la modifique debe hacerlo dentro de {@code synchronized (cola) { ... }}.
-     */
+    /** La cola de pedidos que esperan entrega. Quien la use debe hacerlo dentro de synchronized (cola). */
+    @Override
     public Cola<Pedido> pendientes() {
         return pendientes;
     }
@@ -404,10 +402,17 @@ public class PedidoService {
         return ventas.toArray(new Venta[0]);
     }
 
-    /**
-     * Para DespachoService (P2): el pedido llegó a su destino. Lo marca ENTREGADO, guarda el
-     * tiempo en el pedido y en su venta y guarda los archivos. Devuelve false si no existe.
-     */
+    @Override
+    public boolean confirmarEntregas(String[] pedidoIds, int tiempoAcumulado) {
+        for (String id : pedidoIds) {
+            if (!marcarEntregado(id, tiempoAcumulado)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** El pedido llegó a su destino: lo marca ENTREGADO con su tiempo, en el pedido y en su venta. */
     public boolean marcarEntregado(String pedidoId, int tiempoEntrega) {
         boolean encontrado = false;
         synchronized (this) {
