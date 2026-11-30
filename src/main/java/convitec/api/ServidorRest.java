@@ -26,6 +26,7 @@ import io.javalin.json.JavalinGson;
  *  9. POST /api/entregas/siguiente    hace la siguiente entrega (Dijkstra desde la ubicación actual)
  * 10. GET  /api/ventas                historial de ventas
  * 11. GET  /api/estadisticas          producto estrella, más vendidos y peores pedidos
+ * 12. GET  /api/grafo                 rutas del grafo, para dibujar el mapa de entregas
  * </pre>
  * Una entrada inválida responde HTTP 400 con { "error": "..." }. Un pedido que no se puede
  * completar no es un error de la solicitud: responde 200 con ok = false y el motivo.
@@ -85,6 +86,7 @@ public class ServidorRest {
         app.get("/api/entregas", ctx -> ctx.json(datos.recorridos()));
         app.post("/api/entregas/siguiente", this::siguienteEntrega);
         app.get("/api/ventas", ctx -> ctx.json(datos.ventas()));
+        app.get("/api/grafo", ctx -> ctx.json(datos.rutas()));
         app.get("/api/estadisticas",
                 ctx -> ctx.json(new Respuestas.Estadisticas(estadisticas, datos.ventas().length)));
     }

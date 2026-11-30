@@ -94,6 +94,19 @@ final class Respuestas {
         }
     }
 
+    /** Una conexión del grafo para el mapa de GET /api/grafo. */
+    static class Ruta {
+        final String origen;
+        final String destino;
+        final int tiempo;
+
+        Ruta(String origen, String destino, int tiempo) {
+            this.origen = origen;
+            this.destino = destino;
+            this.tiempo = tiempo;
+        }
+    }
+
     /** Cuerpo de POST /api/inventario/{codigo}: { "cantidad": 10 }. */
     static class SolicitudUnidades {
         int cantidad;

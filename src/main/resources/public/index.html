@@ -35,7 +35,8 @@
         <h2>Catálogo global</h2>
         <input id="filtro-catalogo" type="search" placeholder="Buscar por código, nombre o categoría">
       </div>
-      <p class="ayuda">Existencias de cada producto en todas las sedes. La columna resaltada es esta sede.</p>
+      <p class="ayuda">Existencias de cada producto en todas las sedes. La columna resaltada es esta sede. Se actualiza sola cada 3 segundos.</p>
+      <p id="alerta-stock" class="alerta" hidden></p>
       <div class="tabla-envoltura"><table id="tabla-catalogo"></table></div>
     </section>
 
@@ -86,6 +87,10 @@
         <button id="btn-siguiente" class="principal">Calcular siguiente punto de entrega</button>
       </div>
       <p class="ayuda">Cada clic ejecuta Dijkstra desde la ubicación actual del vehículo y entrega en el destino pendiente más cercano.</p>
+      <div class="mapa">
+        <svg id="mapa" viewBox="0 0 700 280" role="img" aria-label="Mapa de rutas de Costa Rica"></svg>
+        <p class="detalle leyenda"><span class="punto sede"></span> esta sede <span class="punto pendiente"></span> destino con pedidos pendientes <span class="linea-recorrido"></span> último recorrido · los números son minutos</p>
+      </div>
       <div id="ultimo-paso"></div>
       <div id="recorridos"></div>
     </section>
@@ -104,7 +109,10 @@
           <div class="tabla-envoltura"><table id="tabla-peores"></table></div>
         </div>
       </div>
-      <h2>Historial de ventas</h2>
+      <div class="encabezado">
+        <h2>Historial de ventas</h2>
+        <button id="btn-csv" class="secundario">Descargar CSV</button>
+      </div>
       <div class="tabla-envoltura"><table id="tabla-ventas"></table></div>
     </section>
   </main>

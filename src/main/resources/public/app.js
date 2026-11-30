@@ -84,7 +84,9 @@ const cargadores = {
   ventas: cargarVentas,
 };
 
+let pestanaActiva = 'catalogo';
 function abrirPestana(nombre) {
+  pestanaActiva = nombre;
   document.querySelectorAll('#pestanas button').forEach((b) => b.classList.toggle('activa', b.dataset.tab === nombre));
   document.querySelectorAll('.tab').forEach((s) => s.classList.toggle('activa', s.id === 'tab-' + nombre));
   location.hash = nombre;
@@ -101,6 +103,9 @@ async function ejecutar(funcion) {
 }
 
 // ---------- 1. Catálogo global ----------
+
+const STOCK_BAJO = 5; // con esta cantidad o menos se marca en naranja
+const claseStock = (e) => (e === 0 ? ' cero' : e <= STOCK_BAJO ? ' bajo' : '');
 
 async function cargarCatalogo() {
   estado.catalogo = await api('GET', '/catalogo');
@@ -119,10 +124,15 @@ function pintarCatalogo() {
       const total = n.existencias.reduce((a, b) => a + b, 0);
       return [esc(n.producto.codigo), `${esc(n.producto.nombre)}<div class="detalle">${esc(n.producto.descripcion)}</div>`,
         esc(n.producto.categoria), colones(n.producto.precio)]
-        .concat(n.existencias.map((e, i) => ({ html: numero(e), clase: 'num' + (i === estado.info.indice ? ' local' : '') + (e === 0 ? ' cero' : '') })))
+        .concat(n.existencias.map((e, i) => ({ html: numero(e), clase: 'num' + (i === estado.info.indice ? ' local' : '') + claseStock(e) })))
         .concat([{ html: `<strong>${numero(total)}</strong>`, clase: 'num' }]);
     });
   tabla('tabla-catalogo', columnas, filas, filtro ? 'Ningún producto coincide con la búsqueda' : 'No hay productos en el catálogo');
+
+  const porAgotarse = estado.catalogo.filter((n) => n.existencias[estado.info.indice] <= STOCK_BAJO);
+  $('alerta-stock').hidden = porAgotarse.length === 0;
+  $('alerta-stock').textContent = `⚠ ${porAgotarse.length} producto(s) con ${STOCK_BAJO} unidades o menos en esta sede: `
+    + porAgotarse.map((n) => n.producto.codigo).join(', ');
 }
 
 // ---------- 2. Inventario local ----------
@@ -132,7 +142,7 @@ async function cargarInventario() {
   const columnas = [{ titulo: 'Código' }, { titulo: 'Producto' }, { titulo: 'Categoría' }, { titulo: 'Precio', clase: 'num' },
     { titulo: 'Existencia', clase: 'num' }, { titulo: 'Agregar unidades', clase: 'num' }];
   const filas = items.map((p) => [esc(p.codigo), esc(p.nombre), esc(p.categoria), colones(p.precio),
-    { html: numero(p.existencia), clase: 'num' + (p.existencia === 0 ? ' cero' : '') },
+    { html: numero(p.existencia), clase: 'num' + claseStock(p.existencia) },
     `<form class="agregar" data-codigo="${esc(p.codigo)}"><input type="number" min="1" value="10" aria-label="Unidades de ${esc(p.nombre)}"><button class="chico">Agregar</button></form>`]);
   tabla('tabla-inventario', columnas, filas, 'Esta sede no tiene productos');
 }
@@ -251,8 +261,57 @@ async function cargarPedidos() {
 // ---------- 5. Entregas ----------
 
 async function cargarEntregas() {
-  const recorridos = await api('GET', '/entregas');
+  const [recorridos, pendientes] = await Promise.all([api('GET', '/entregas'), api('GET', '/pedidos/pendientes')]);
+  await pintarMapa(recorridos, pendientes);
   pintarRecorridos(recorridos);
+}
+
+// Posición de cada lugar en el dibujo (aproximada al mapa de Costa Rica).
+const POSICION = {
+  'Liberia': [60, 50], 'Cañas': [135, 100], 'Puntarenas': [175, 200], 'Orotina': [255, 235],
+  'Alajuela': [300, 145], 'Heredia': [365, 95], 'San José': [380, 170], 'Cartago': [430, 220],
+  'Paraíso': [480, 255], 'Turrialba': [545, 205], 'Guápiles': [475, 85], 'Siquirres': [570, 120], 'Limón': [650, 160],
+};
+// Nombres que no van debajo del punto, para que no tapen los minutos: [alineación, dx, dy].
+const ETIQUETA = { 'San José': ['end', -13, 5], 'Heredia': ['end', -13, 0] };
+let rutasGrafo = null;
+
+/** Dibuja el grafo: rutas con sus minutos, la sede, los destinos pendientes y el último recorrido. */
+async function pintarMapa(recorridos, pendientes) {
+  if (!rutasGrafo) {
+    rutasGrafo = await api('GET', '/grafo');
+  }
+  const ultimo = recorridos[recorridos.length - 1];
+  const tramos = []; // pares de lugares por donde pasó el último recorrido
+  (ultimo ? ultimo.pasos : []).forEach((p) => p.camino.forEach((l, i) => { if (i > 0) tramos.push(p.camino[i - 1] + '|' + l); }));
+  const recorrida = (a, b) => tramos.includes(a + '|' + b) || tramos.includes(b + '|' + a);
+  const destinos = pendientes.map((p) => p.destino);
+
+  let svg = '';
+  rutasGrafo.forEach((r) => {
+    const [x1, y1] = POSICION[r.origen] || [0, 0];
+    const [x2, y2] = POSICION[r.destino] || [0, 0];
+    svg += `<line class="ruta${recorrida(r.origen, r.destino) ? ' recorrida' : ''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`
+      + `<text class="minutos" x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 - 4}">${r.tiempo}</text>`;
+  });
+  Object.entries(POSICION).forEach(([lugar, [x, y]]) => {
+    const clase = lugar === estado.info.ubicacion ? ' sede' : destinos.includes(lugar) ? ' pendiente' : '';
+    const [alinear, dx, dy] = ETIQUETA[lugar] || ['middle', 0, 22];
+    svg += `<g class="lugar${clase}"><circle cx="${x}" cy="${y}" r="8"/>`
+      + `<text x="${x + dx}" y="${y + dy}" style="text-anchor: ${alinear}">${esc(lugar)}</text></g>`;
+  });
+  const [vx, vy] = POSICION[ultimo && !ultimo.terminado ? ultimo.pasos[ultimo.pasos.length - 1].hasta : estado.info.ubicacion];
+  svg += `<g id="vehiculo" style="transform: translate(${vx}px, ${vy}px)"><text x="0" y="-12" font-size="22" text-anchor="middle">🚚</text></g>`;
+  $('mapa').innerHTML = svg;
+}
+
+/** Mueve el camión lugar por lugar por el camino que eligió Dijkstra. */
+async function animarCamion(camino) {
+  for (const lugar of camino) {
+    const [x, y] = POSICION[lugar];
+    $('vehiculo').style.transform = `translate(${x}px, ${y}px)`;
+    await new Promise((listo) => setTimeout(listo, 650));
+  }
 }
 
 function pintarRecorridos(recorridos) {
@@ -281,6 +340,9 @@ $('btn-siguiente').addEventListener('click', () => {
       $('ultimo-paso').innerHTML = p
         ? `<div class="resultado ok"><strong>${esc(r.mensaje)}</strong><p>Camino: ${esc((p.camino || []).join(' → '))} · Pedidos: ${esc((p.pedidosEntregados || []).join(', '))} · Acumulado: ${numero(p.tiempoAcumulado)} min</p></div>`
         : `<div class="resultado">${esc(r.mensaje)}</div>`;
+      if (p) {
+        await animarCamion(p.camino);
+      }
       await cargarEntregas();
     } finally {
       boton.disabled = false;
@@ -303,8 +365,10 @@ async function cargarVentas() {
       <div class="valor">${stats.peoresPedidos.length ? esc(stats.peoresPedidos[0].pedidoId) : '—'}</div>
       <div class="sub">${stats.peoresPedidos.length ? `${numero(stats.peoresPedidos[0].rendimiento, 1)} ₡/min` : 'Sin entregas todavía'}</div></div>`;
 
-  tabla('tabla-mas-vendidos', [{ titulo: '#', clase: 'num' }, { titulo: 'Producto' }, { titulo: 'Unidades', clase: 'num' }, { titulo: 'Ingresos', clase: 'num' }],
-    stats.masVendidos.map((p, i) => [numero(i + 1), `${esc(p.nombre)} <span class="detalle">${esc(p.codigo)}</span>`, numero(p.unidades), colones(p.ingresos)]),
+  const maximo = Math.max(1, ...stats.masVendidos.map((p) => p.unidades));
+  tabla('tabla-mas-vendidos', [{ titulo: '#', clase: 'num' }, { titulo: 'Producto' }, { titulo: '' }, { titulo: 'Unidades', clase: 'num' }, { titulo: 'Ingresos', clase: 'num' }],
+    stats.masVendidos.map((p, i) => [numero(i + 1), `${esc(p.nombre)} <span class="detalle">${esc(p.codigo)}</span>`,
+      `<div class="grafica"><div style="width: ${(100 * p.unidades) / maximo}%"></div></div>`, numero(p.unidades), colones(p.ingresos)]),
     'Sin ventas todavía');
 
   tabla('tabla-peores', [{ titulo: 'Pedido' }, { titulo: 'Monto', clase: 'num' }, { titulo: 'Tiempo', clase: 'num' }, { titulo: '₡/min', clase: 'num' }],
@@ -319,6 +383,24 @@ async function cargarVentas() {
       colones(v.montoTotal)]),
     'Todavía no hay ventas');
 }
+
+/** Descarga el historial de ventas como CSV (separado por ; para que Excel en español lo abra bien). */
+async function descargarCsv() {
+  const ventas = await api('GET', '/ventas');
+  const celda = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const filas = [['Pedido', 'Fecha', 'Tipo', 'Productos', 'Sedes que suministran', 'Tiempo (min)', 'Monto']]
+    .concat(ventas.map((v) => [v.pedidoId, fecha(v.fecha), v.mostrador ? 'Mostrador' : 'Entrega',
+      (v.lineas || []).map((l) => `${l.cantidad} x ${l.nombre || l.codigo}`).join(', '),
+      (v.sedesParticipantes || []).join(', '), v.mostrador || v.tiempoEntrega ? v.tiempoEntrega : 'Pendiente', v.montoTotal]));
+  const texto = '\ufeff' + filas.map((f) => f.map(celda).join(';')).join('\r\n'); // \ufeff: Excel reconoce las tildes
+  const enlace = document.createElement('a');
+  enlace.href = URL.createObjectURL(new Blob([texto], { type: 'text/csv;charset=utf-8' }));
+  enlace.download = `ventas-${estado.info.codigo}.csv`;
+  enlace.click();
+  URL.revokeObjectURL(enlace.href);
+}
+
+$('btn-csv').addEventListener('click', () => ejecutar(descargarCsv));
 
 // ---------- Arranque ----------
 
@@ -343,6 +425,14 @@ async function iniciar() {
   setInterval(async () => {
     try { $('hora').textContent = (await api('GET', '/sede')).horaVirtual; } catch (e) { /* se reintenta luego */ }
   }, 20000);
+
+  // El catálogo y los pedidos se refrescan solos: así se ve en vivo lo que cambian las otras sedes.
+  setInterval(() => {
+    const refrescar = { catalogo: cargarCatalogo, pedidos: cargarPedidos }[pestanaActiva];
+    if (refrescar && !document.hidden) {
+      refrescar().catch(() => { /* se reintenta en el próximo ciclo */ });
+    }
+  }, 3000);
 
   const inicial = location.hash.slice(1);
   abrirPestana(cargadores[inicial] ? inicial : 'catalogo');
