@@ -1,5 +1,6 @@
 package convitec.api;
 
+import convitec.estructuras.ListaEnlazada;
 import convitec.grafo.Grafo;
 import convitec.modelo.LineaPedido;
 import convitec.modelo.NodoCatalogo;
@@ -33,6 +34,20 @@ public final class DatosSede {
     public InfoSede info() {
         return new InfoSede(inventario.getSedeLocal(), inventario.getIndiceLocal(), inventario.getSedes(),
                 grafo.lugares(), reloj.horaVirtual());
+    }
+
+    /** Cada conexión directa del grafo una sola vez, para dibujar el mapa. */
+    public Respuestas.Ruta[] rutas() {
+        String[] lugares = grafo.lugares();
+        ListaEnlazada<Respuestas.Ruta> rutas = new ListaEnlazada<>();
+        for (int a = 0; a < lugares.length; a++) {
+            for (int b = a + 1; b < lugares.length; b++) {
+                if (grafo.peso(a, b) != Grafo.SIN_CONEXION) {
+                    rutas.agregar(new Respuestas.Ruta(lugares[a], lugares[b], grafo.peso(a, b)));
+                }
+            }
+        }
+        return rutas.toArray(new Respuestas.Ruta[0]);
     }
 
     public NodoCatalogo[] catalogo() {

@@ -160,9 +160,22 @@ HTTP 400 con `{ "error": "..." }`.
 | 9 | POST | `/api/entregas/siguiente` | entrega en el siguiente destino más cercano (Dijkstra) |
 | 10 | GET | `/api/ventas` | historial de ventas |
 | 11 | GET | `/api/estadisticas` | producto estrella, más vendidos y peores pedidos |
+| 12 | GET | `/api/grafo` | rutas del grafo (origen, destino, minutos), para el mapa de entregas |
 
 Un pedido que no se puede completar (sin existencias o destino inalcanzable) responde 200 con
 `ok: false` y el motivo, porque la solicitud sí era válida.
+
+## Extras (fuera de los requerimientos)
+
+- **Venta de mostrador**: se entrega en la sede, con tiempo de entrega 0, y no cuenta en "peores pedidos".
+- **Mapa de rutas** en la pestaña Entregas: el grafo dibujado con los minutos de cada ruta, la sede, los destinos
+  con pedidos pendientes y el último recorrido. Con cada entrega el camión recorre el camino que eligió Dijkstra.
+- **Actualización en vivo**: el catálogo y los pedidos se recargan solos cada 3 segundos, así se ve al momento lo
+  que cambian las otras sedes.
+- **Alerta de stock bajo**: 5 unidades o menos se marcan en naranja (0 en rojo) y arriba del catálogo se listan
+  los productos por agotarse en la sede.
+- **Gráfico de más vendidos**: barras proporcionales a las unidades vendidas.
+- **Exportar ventas a CSV**: botón en Ventas que descarga el historial para abrirlo en Excel.
 
 ## Estructura del código
 

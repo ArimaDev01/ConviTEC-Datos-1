@@ -78,6 +78,7 @@ class EntregasHttpTest {
         JsonObject sede = get("sede").getAsJsonObject();
         assertEquals(13, sede.getAsJsonArray("destinos").size());
         assertEquals("10:59", sede.get("horaVirtual").getAsString());
+        assertEquals(15, get("grafo").getAsJsonArray().size()); // las 15 rutas de rutas.json
         String id = registrar("Heredia");
         assertEquals(1, get("pedidos/pendientes").getAsJsonArray().size());
         // La venta existe desde que se confirma, todavía sin tiempo de entrega.
