@@ -1,0 +1,95 @@
+package convitec;
+
+import convitec.api.DatosSede;
+import convitec.api.ServidorRest;
+import convitec.grafo.Dijkstra;
+import convitec.grafo.Grafo;
+import convitec.grafo.PlanificadorRutas;
+import convitec.mensajeria.ClienteRabbit;
+import convitec.persistencia.Config;
+import convitec.servicios.DespachoService;
+import convitec.servicios.EstadisticasService;
+import convitec.servicios.InventarioService;
+import convitec.servicios.PedidoService;
+import convitec.servicios.RelojVirtual;
+
+/**
+ * Punto de entrada: arranca UNA sede.
+ *
+ * <pre>
+ *   java -jar target/convitec.jar ALA             usa la carpeta config/
+ *   java -jar target/convitec.jar ALA otraConfig  usa otra carpeta de configuración
+ * </pre>
+ *
+ * El arranque normal recupera los datos de la sede y conecta RabbitMQ antes de atender pedidos.
+ */
+public final class App {
+
+    private static final String USO = "Uso: java -jar convitec.jar <SEDE> [carpetaConfig]   (SEDE: LIB, ALA, SJO, LIM)";
+
+    private App() {
+    }
+
+    public static void main(String[] args) {
+        if (args.length < 1 || args[0].isBlank()) {
+            System.err.println(USO);
+            System.exit(1);
+        }
+        String codigo = args[0].trim().toUpperCase();
+        String carpetaConfig = args.length > 1 ? args[1] : "config";
+        try {
+            arrancar(codigo, carpetaConfig);
+        } catch (RuntimeException e) {
+            System.err.println("No se pudo arrancar la sede " + codigo + ": " + e.getMessage());
+            System.exit(1);
+        }
+    }
+
+    private static void arrancar(String codigo, String carpetaConfig) {
+        Config config = Config.cargar(carpetaConfig, codigo);
+        Grafo grafo = Grafo.cargar(config.getRutaRutas());
+        var rutasDesdeSede = Dijkstra.calcular(grafo, config.getSedeActual().getUbicacion());
+        ClienteRabbit rabbit = new ClienteRabbit(codigo);
+        InventarioService inventario = InventarioService.crear(config, rabbit);
+        PedidoService pedidos = PedidoService.crear(config, inventario, rabbit, rutasDesdeSede::alcanzable);
+        DespachoService despacho = DespachoService.crear(config, new PlanificadorRutas(grafo), pedidos);
+        RelojVirtual reloj = new RelojVirtual(despacho);
+        DatosSede datos = new DatosSede(grafo, inventario, pedidos, despacho, reloj);
+        ServidorRest servidor = new ServidorRest(datos, new EstadisticasService(datos::ventas));
+        int puerto = config.getSedeActual().getPuerto();
+        Runnable cerrar = () -> {
+            reloj.detener();
+            try {
+                servidor.detener();
+            } finally {
+                rabbit.cerrar();
+            }
+        };
+        try {
+            // El consumidor toma este monitor para copiar sus manejadores. Los mensajes
+            // durables que ya esperan en Rabbit deben llegar también al inventario.
+            synchronized (rabbit) {
+                rabbit.conectar(config);
+                inventario.iniciar();
+            }
+            pedidos.iniciar();
+            servidor.iniciar(puerto);
+            reloj.iniciar();
+            Runtime.getRuntime().addShutdownHook(new Thread(cerrar, "convitec-cierre-" + codigo));
+        } catch (RuntimeException e) {
+            try {
+                cerrar.run();
+            } catch (RuntimeException errorAlCerrar) {
+                e.addSuppressed(errorAlCerrar);
+            }
+            throw e;
+        }
+        anunciar(datos, puerto);
+    }
+
+    private static void anunciar(DatosSede datos, int puerto) {
+        System.out.println("Sede " + datos.info().getCodigo() + " (" + datos.info().getNombre()
+                + ") lista en http://localhost:" + puerto);
+    }
+
+}

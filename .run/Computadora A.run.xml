@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Computadora A (LIB y ALA)" type="CompoundRunConfigurationType">
+    <toRun name="Sede LIB (Liberia)" type="Application" />
+    <toRun name="Sede ALA (Alajuela)" type="Application" />
+    <method v="2" />
+  </configuration>
+</component>
